@@ -6,22 +6,20 @@ Run locally with:  streamlit run app.py
 import streamlit as st
 
 from haa import ui
+from haa.content import load_copy
 
 st.set_page_config(page_title="HAA-Balanced", layout="wide", initial_sidebar_state="collapsed")
 ui.inject_css()
 
-# No sidebar: pages are switched with the tabs in the top bar (DESIGN.md section 9.1)
-PAGES = [
-    st.Page("app_pages/0_Home.py", title="Home", default=True),
-    st.Page("app_pages/1_Backtest.py", title="Backtest"),
-    st.Page("app_pages/2_Robustness.py", title="Robustness"),
-    st.Page("app_pages/3_Live_signal.py", title="Live"),
-    st.Page("app_pages/4_Rebalance.py", title="Rebalance"),
-    st.Page("app_pages/5_AI_analyst.py", title="AI Analyst"),
-    st.Page("app_pages/6_Method.py", title="Method"),
-]
+# No sidebar: pages are switched with the tabs in the top bar (DESIGN.md 9.1).
+# Tab labels come from content/home_copy.yaml.
+FILES = ["app_pages/0_Home.py", "app_pages/1_Backtest.py", "app_pages/2_Robustness.py", "app_pages/3_Live_signal.py",
+         "app_pages/4_Rebalance.py", "app_pages/5_AI_analyst.py", "app_pages/6_Method.py"]
+TABS = load_copy()["topbar"]["tabs"]
+PAGES = [st.Page(file, title=title, default=(i == 0)) for i, (file, title) in enumerate(zip(FILES, TABS))]
 # Pages that use the parameters get the control strip under the top bar
-ANALYTICAL = {"Backtest", "Robustness", "Live", "Rebalance"}
+ANALYTICAL = {"app_pages/1_Backtest.py", "app_pages/2_Robustness.py", "app_pages/3_Live_signal.py",
+              "app_pages/4_Rebalance.py"}
 
 current = st.navigation(PAGES, position="hidden")
 
@@ -31,8 +29,9 @@ st.session_state["params"] = params
 st.session_state["use_latest"] = use_latest
 
 ui.topbar(PAGES, current, params, use_latest)        # includes the disclaimer, shown on every page
-if current.title in ANALYTICAL:
+current_file = FILES[TABS.index(current.title)]
+if current_file in ANALYTICAL:
     ui.control_strip(ui._slug(current))
-if current.title != "Home":
+if current_file != FILES[0]:
     ui.entrance(current.title)
 current.run()

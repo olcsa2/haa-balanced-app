@@ -71,7 +71,10 @@ def test_page_runs_with_other_parameters(page):
     params = at.session_state["params"]
     assert params.top_n == 3 and params.rebalance == "Q" and params.lookbacks == (3, 12)
     assert not params.is_baseline()
-    assert "Top 3" in html_text(at)                     # the control strip shows the setting
+    text = html_text(at)
+    assert "Top 3" in text                              # the control strip shows the setting
+    assert "settings differ from prospectus" in text    # the badge counts the differences
+    assert "Top N: 3 (prospectus 4)" in text
 
 
 def test_parameters_persist_across_pages():

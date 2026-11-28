@@ -1,0 +1,171 @@
+/* Motion and interaction of the home-page frames (DESIGN.md 10.2-10.6).
+   DATA is set by haa/landing.py. The HTML is already in its final state; this
+   script only animates towards it (html.motion is set only when motion is allowed)
+   and handles the scrubber and the ranking buttons. Nothing here changes the
+   size of the frame or of any box. */
+(function () {
+"use strict";
+const doc = document.documentElement;
+const motion = doc.classList.contains("motion");
+const $ = id => document.getElementById(id);
+const pctText = (v, d, sign) => ((sign && v > 0 ? "+" : "") + (v * 100).toFixed(d) + "%").replace("-", "−");
+
+// Reveal once when the frame first enters the view; never replay or hide again.
+function revealOnce(onReveal) {
+  if (!motion) { if (onReveal) onReveal(true); return; }
+  const go = () => { doc.classList.add("in"); if (onReveal) onReveal(false); };
+  if (!("IntersectionObserver" in window)) { go(); return; }
+  const io = new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting)) { io.disconnect(); requestAnimationFrame(go); }
+  }, { threshold: 0.3 });
+  io.observe(document.body);
+}
+
+// cubic-bezier timing function (x1, y1, x2, y2), solved for x by Newton steps
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = t => ((ax * t + bx) * t + cx) * t, sy = t => ((ay * t + by) * t + cy) * t;
+  const dx = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => {
+    let t = x;
+    for (let i = 0; i < 8; i++) { const e = sx(t) - x, d = dx(t); if (Math.abs(e) < 1e-5 || !d) break; t -= e / d; }
+    return sy(Math.min(1, Math.max(0, t)));
+  };
+}
+
+// ---------- hero: history playback ----------
+function hero() {
+  const plot = $("plot"), lines = $("lines"), pen = $("pen"), readout = $("readout");
+  const root = document.querySelector("main.hero");
+  const n = DATA.n, haa = DATA.haa, lo = Math.log(DATA.lo), hi = Math.log(DATA.hi);
+  const finalText = readout.textContent;
+  const bands = Array.from(document.querySelectorAll(".band[data-a], .clabel[data-a]"));
+  const ease = bezier(0.55, 0, 0.2, 1);           // ease-in-out with a long deceleration at the end
+  let raf = 0;
+  const yPct = v => 100 - (Math.log(v) - lo) / (hi - lo) * 100;
+
+  function place(k) {
+    const w = plot.clientWidth, h = plot.clientHeight;
+    const i = Math.min(n - 1, Math.floor(k)), f = Math.min(1, k - i);
+    const v = haa[i] + (haa[i + 1] - haa[i]) * f;
+    const x = k / n;
+    lines.style.clipPath = `inset(-8px ${((1 - x) * 100).toFixed(3)}% -8px -8px)`;
+    pen.style.transform = `translate(${(x * w).toFixed(1)}px, ${(yPct(v) / 100 * h).toFixed(1)}px)`;
+    readout.textContent = `${DATA.labels[Math.round(k)]} · ×${v.toFixed(2)}`;
+    bands.forEach(b => { if (k >= +b.dataset.a) b.classList.add("on"); });
+  }
+  function finish() {
+    cancelAnimationFrame(raf);
+    lines.style.clipPath = "";
+    pen.style.transform = "";
+    pen.style.left = ""; pen.style.top = "";
+    readout.textContent = finalText;
+    bands.forEach(b => b.classList.add("on"));
+    root.classList.remove("playing");
+    root.classList.add("done");
+  }
+  function play(duration) {
+    root.classList.remove("done");
+    root.classList.add("playing");
+    bands.forEach(b => b.classList.remove("on"));
+    pen.style.left = "0"; pen.style.top = "0";     // from here on the pen moves only by transform
+    const t0 = performance.now();
+    const step = now => {
+      const u = Math.min(1, (now - t0) / duration);
+      place(ease(u) * n);
+      if (u < 1) raf = requestAnimationFrame(step); else finish();
+    };
+    place(0);
+    raf = requestAnimationFrame(step);
+  }
+
+  $("skip").addEventListener("click", finish);
+  $("replay").addEventListener("click", () => play(3000));
+  if (!motion) { root.classList.add("done"); $("replay").hidden = true; return; }
+  let seen = false;
+  try { seen = sessionStorage.getItem("haa-playback") === "1"; sessionStorage.setItem("haa-playback", "1"); } catch (e) {}
+  play(seen ? 1000 : 3000);                        // the full playback once per browser session
+  window.addEventListener("resize", () => { if (!root.classList.contains("playing")) finish(); });
+}
+
+// ---------- allocation: scrubber and readout ----------
+function allocation() {
+  const n = DATA.n, scrub = $("scrub"), cursor = $("cursor"), charts = $("charts");
+  const tickers = ["SPY", "IWM", "VEA", "VWO", "VNQ", "DBC", "IEF", "TLT", "BIL"];
+  const colours = { SPY: "#5f8fcc", IWM: "#5f8fcc", VEA: "#5f8fcc", VWO: "#5f8fcc", VNQ: "#a98463", DBC: "#a98463",
+                    IEF: "#3fb6a8", TLT: "#3fb6a8", BIL: "#6b7680" };
+  const box = $("r-weights");
+  box.innerHTML = tickers.map(t => `<span class="rw" data-t="${t}" style="--c:${colours[t]};--s:0">${t} <b>0%</b><i></i></span>`).join("");
+  const cells = Array.from(box.children);
+  function show(i) {
+    i = Math.max(0, Math.min(n - 1, i | 0));
+    const w = DATA.holdings[i] || {};
+    $("r-month").textContent = DATA.labels[i];
+    $("r-tip").textContent = DATA.text.tip.replace("{value}", pctText(DATA.tip[i], 1, true));
+    const def = DATA.state[i] === "defensive";
+    $("r-state").textContent = def ? DATA.text.def : DATA.text.off;
+    $("r-state").className = def ? "def" : "";
+    cells.forEach(c => {
+      const v = w[c.dataset.t] || 0;
+      c.classList.toggle("on", v > 0);
+      c.style.setProperty("--s", v.toFixed(3));
+      c.querySelector("b").textContent = Math.round(v * 100) + "%";
+    });
+    const wrap = cursor.parentElement;
+    cursor.style.setProperty("--cx", ((i + 0.5) / n * wrap.clientWidth).toFixed(1) + "px");
+    if (+scrub.value !== i) scrub.value = i;
+  }
+  scrub.addEventListener("input", () => show(+scrub.value));
+  charts.addEventListener("pointermove", e => {
+    const r = cursor.parentElement.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right) show(Math.floor((e.clientX - r.left) / r.width * n));
+  });
+  window.addEventListener("resize", () => show(+scrub.value));
+  show(n - 1);
+  revealOnce();
+}
+
+// ---------- ranking: month buttons ----------
+function ranking() {
+  const rows = $("rows"), limit = DATA.limit;
+  function show(k) {
+    const m = DATA.months[k];
+    m.rows.forEach((r, rank) => {
+      const row = rows.querySelector(`.row[data-t="${r.t}"]`);
+      row.style.setProperty("--rank", rank);
+      row.className = "row" + (r.top ? " top" : "") + (r.weak ? " weak" : "");
+      const bar = row.querySelector(".bar");
+      bar.className = "bar " + (r.m > 0 ? "pos" : "neg");
+      bar.style.setProperty("--s", (Math.abs(r.m) / limit).toFixed(4));
+      row.querySelector(".m").textContent = pctText(r.m, 1, true);
+      row.querySelector(".tag").textContent = r.weak ? DATA.text.replaced.replace("{asset}", m.shelter) : (r.top ? DATA.text.held : "");
+    });
+    $("month").textContent = m.label;
+    $("tipline").textContent = DATA.text.tip.replace("{value}", pctText(m.tip, 1, true));
+    const w = Object.entries(m.weights).sort((a, b) => b[1] - a[1]).map(([t, v]) => `${t} ${Math.round(v * 100)}%`).join(", ");
+    $("weights").textContent = DATA.text.weights.replace("{list}", w);
+    document.querySelectorAll(".step").forEach(b => {
+      const on = +b.dataset.k === k;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+  }
+  document.querySelectorAll(".step").forEach(b => b.addEventListener("click", () => show(+b.dataset.k)));
+  revealOnce();
+}
+
+// ---------- family tree: the arrows draw once ----------
+function tree() {
+  const edges = Array.from(document.querySelectorAll(".edge"));
+  if (motion) edges.forEach(p => { const len = p.getTotalLength(); p.style.strokeDasharray = len; p.style.strokeDashoffset = len; });
+  revealOnce(instant => {
+    if (instant) return;
+    edges.forEach((p, k) => p.animate([{ strokeDashoffset: p.style.strokeDashoffset }, { strokeDashoffset: 0 }],
+      { duration: 800, delay: k * 80, easing: "cubic-bezier(0.65, 0, 0.35, 1)", fill: "forwards" }));
+  });
+}
+
+const run = { hero, allocation, ranking, tree, drawdowns: revealOnce, race: revealOnce }[DATA.kind];
+if (run) run();
+})();

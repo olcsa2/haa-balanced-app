@@ -17,7 +17,7 @@ backtest engine.
 
 | Page | What it shows | Notebook sections |
 |---|---|---|
-| Home | Intro that builds the backtest from real data (SPY candles, HAA growth of 1, headline numbers), then a scroll story: drawdowns, the canary and the weights it moved, the momentum ranking on five real month-ends, the history of HAA (with sources), a like-for-like race against GEM and Faber GTAA-5 computed in the app (not part of the prospectus), published and replicated results, results since publication | 9–13 (baseline numbers) |
+| Home | History playback of the prospectus backtest (HAA, 60/40 and SPY growth of 1 with the crisis windows), then drawdowns, the monthly allocation with a month scrubber and the canary months, the momentum ranking at five real month-ends, Keller and Keuning's earlier models (with sources), a like-for-like comparison with GEM and Faber GTAA-5 computed in the app (not part of the prospectus), published and replicated results, results since publication | 9–13 (baseline numbers) |
 | Backtest | KPIs, growth of 1, Table 1 (vs 60/40), Table 2 (vs SPY), monthly/daily drawdowns, weights, crisis table, turnover and cost table | 3–13 |
 | Robustness | Sharpe heatmap TOP_N × costs; canary on/off; lookback sets; execution close vs next day; full sample vs post-publication (from Mar 2023) | 11 and extensions |
 | Live | Official signal (latest month-end), provisional signal (latest close), TIP momentum gauge, next rebalance date | 4–5 applied to the latest data |
@@ -28,10 +28,14 @@ backtest engine.
 Code: `haa/core.py` (momentum, allocation rule, backtest, daily valuation), `haa/metrics.py`
 (measures and tables), `haa/data.py` (snapshots), `haa/charts.py`, `haa/ui.py` (shared Streamlit
 helpers), `haa/agent.py` (AI analyst tools and loop), `haa/related.py` (GEM and GTAA-5 for the home page), `haa/landing.py` (builds the home page from engine
-output; styles and motion in `assets/landing.html`). Pages live in `app_pages/` (not `pages/`, which
+output; styles and motion in `assets/home_frames.css` and `assets/home_frames.js`). All words on the home
+page and in the top bar are in `content/home_copy.yaml`, so they can be edited without touching code
+(read by `haa/content.py`; every text value in double quotes). Pages live in `app_pages/` (not `pages/`, which
 Streamlit would treat as its older automatic multipage folder). There is no sidebar: tabs in the top
 bar switch pages, and a control strip under the top bar (analytical pages) shows the current settings,
-with **Adjust** for all controls and **Reset to baseline**. Settings persist across pages.
+with **Adjust** (a dialog: changes apply on **Apply**; Esc, the close icon or a click outside cancels)
+and **Reset to baseline**. Settings persist across pages. The top-bar badge lists every setting that
+differs from the prospectus.
 
 ## Baseline parameters and the parity guarantee
 

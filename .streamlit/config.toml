@@ -27,9 +27,9 @@ yellowColor = "#f2c94c"
 baseRadius = "8px"
 buttonRadius = "8px"
 paddingTop = "0rem"
-font = "Hanken Grotesk, system-ui, -apple-system, Segoe UI, sans-serif"
-headingFont = "Fraunces, Georgia, Times New Roman, serif"
-codeFont = "JetBrains Mono, ui-monospace, Consolas, monospace"
+font = "Hanken Grotesk, Hanken Fallback, Arial, sans-serif"
+headingFont = "Fraunces, Fraunces Fallback, Georgia, serif"
+codeFont = "JetBrains Mono, Mono Fallback, Consolas, monospace"
 headingFontWeights = [560, 560, 560, 540, 540, 540]
 metricValueFontSize = "2.4rem"
 

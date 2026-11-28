@@ -331,3 +331,125 @@ Do it in one go. Do not stop for approval.
 6. Make one commit and push.
 7. Check the deployed app on Streamlit Cloud (the intro, the scroll triggers, the fonts, no sidebar).
 8. Report what you built, any compromises Streamlit forced, and anything you could not verify.
+
+## 10. Fix round v3 (overrides Sections 4, 9.3 and 9.4 where they conflict)
+
+Feedback on the current home page:
+- the intro animation looks cheap;
+- the copy reads like AI marketing;
+- boxes shift after load;
+- the allocation chart jumps between years on scroll;
+- the timeline years collide with the dots and the line.
+
+Fix all of the following in one go.
+
+### 10.1 Copy: rewrite every text on the home page and in the top bar
+
+Write like a sell-side research note or the Financial Times markets desk: plain, specific, factual. Every sentence states a fact, a rule or a number.
+
+Banned:
+- metaphors and personification ("decides when to hide", "shelters", "the canary watches");
+- slogans and taglines ("Markets fall. Portfolios don't have to…");
+- rhetorical questions, "not X but Y" constructions, triplets for rhythm, exclamation marks;
+- adjectives like powerful, robust, elegant, smart, seamless;
+- em-dash drama.
+
+Use the prospectus terms: offensive assets, defensive assets (BIL, IEF), canary (TIP), momentum score, month-end rebalancing.
+
+Examples:
+- Bad: "Eight risk assets, two shelters and one canary that decides when to hide."
+- Good: "Each month-end the strategy holds the four offensive ETFs with the highest momentum. If TIP's momentum is not positive, it holds BIL or IEF instead."
+
+Headlines are short, descriptive labels ("Drawdowns in three crises", "How the allocation changed", "Keller and Keuning's earlier models"), not slogans.
+
+Put all home-page copy in one file, `content/home_copy.yaml`, so the group can edit it without touching code. Keep each text block to at most two sentences.
+
+### 10.2 Hero and intro animation: replace the current concept
+
+Remove:
+- the rising-candles skyline;
+- the glow on the HAA line;
+- the assembling title.
+
+New concept, **"history playback"**:
+- **The pen:**
+  - The HAA (net) growth-of-1 line is drawn left to right by a small accent dot.
+  - A live readout next to the dot shows the month and the value (e.g. "Mar 2009 · ×1.04"), updating as it moves.
+  - SPY and 60/40 are drawn at the same time as thin, muted lines (no candles), each with its own end label.
+- **Crisis bands:** they fade in only as the pen passes them, with their label placed above the plot area.
+- **Timing:** the playback takes 2.8–3.2 s with an ease-in-out curve that clearly decelerates over the last 20%. When the pen reaches the end, the readout settles into the final value, and then the three headline numbers (CAGR, Sharpe, max drawdown) fade up with a 100 ms stagger. Nothing pops or snaps.
+- **Static elements:** the title and the descriptive line are static, already in place when the page appears. Only opacity may fade in, over 300 ms.
+- **Layout:**
+  - the hero uses the full width;
+  - the chart is the dominant element (at least 60% of the viewport height on desktop);
+  - the title must never be clipped: there is currently overflow at the top, so fix the top padding and the line-height;
+  - no large empty areas.
+- **Afterwards:** a "Replay" text button under the chart. Reduced motion shows the final state.
+
+### 10.3 Layout stability: zero layout shift
+
+Elements must not move after load. Fix the cause, not the symptom:
+- Give the component a fixed height computed in Python from the content, and never resize the iframe after load.
+- Preload the fonts and use `font-display: block` with metric-compatible fallbacks, so text does not reflow when the fonts arrive.
+- Reserve exact dimensions for every chart and box before data or fonts load.
+- Entrance animations may only animate `opacity` and `transform` from the element's final layout position. Never animate width, height, margin, top or left.
+- Make sure Streamlit reruns do not re-render the component. Pass a stable `key` and identical props.
+- Verification: record the first 3 seconds after load and confirm that no box changes position or size once visible.
+
+### 10.4 Allocation over time: no jumping between years
+
+- Do not link discrete year steps to scroll position.
+- Show the full monthly stacked-area allocation chart for the whole period at once. It reveals once (a left-to-right wipe, 900 ms) when it enters the view.
+- Add a thin, user-controlled scrubber or hover: moving it shows the month's weights and the TIP momentum in a fixed-position readout. Transitions between months are tweened (150 ms), never jumpy.
+- A canary-month marker row under the chart: one small tick per month in which TIP momentum was ≤ 0.
+
+### 10.5 Timeline: fix the collisions and the structure
+
+Rebuild the timeline on a strict grid:
+- **Top row:** the year label, in the display font, with its own line height and 12 px clearance.
+- **Middle:** a horizontal rule with a dot centred on each column. The dot never overlaps the year text.
+- **Below:** the model name, the full name and the one-sentence description, each column with equal width and a gap of at least 24 px.
+
+On screens under 900 px it becomes a vertical timeline. Check that no text touches the rule, a dot or a neighbouring column at 1440, 1024 and 390 px.
+
+Shorten the descriptions to one plain sentence each, per 10.1. Keep the source superscripts, and re-verify every year and author attribution against the SSRN pages.
+
+### 10.6 Motion rules (replace Section 9.4)
+
+- **Fewer, better animations:**
+  - one choreographed sequence in the hero;
+  - one reveal per section when it first enters the view;
+  - nothing else moves unless the user interacts.
+- **Easing:** `cubic-bezier(0.65, 0, 0.35, 1)` for movement and `cubic-bezier(0.16, 1, 0.3, 1)` for arrivals. No bounce, no spring on content.
+- **Durations:** section reveals take 500–900 ms; a text fade-up rises 8 px at most; the stagger is 60–90 ms.
+- Every animation ends by decelerating into its final state, and nothing loops: remove all idle shimmer and pulsing.
+- After a reveal has played, the content stays put: scrolling back up does not replay it or hide it.
+
+### 10.7 Process
+
+Do it in one go, without stopping for approval.
+1. Implement Sections 10.1–10.6.
+2. Self-check in the browser preview at 1440, 1024 and 390 px, with a frame sequence of the hero playback and of every reveal.
+3. Fix what looks wrong.
+4. Run `pytest`.
+5. Make one commit and push.
+6. Check the deployed app.
+7. Report:
+   - the new copy for review: paste `content/home_copy.yaml` in the report;
+   - what changed;
+   - anything you could not verify.
+
+### 10.8 Control strip: two regressions to fix (part of this round)
+
+1. **Baseline difference indicator is missing.** The old sidebar showed how many settings differ from the prospectus; bring it back in the top bar badge:
+   - when everything equals the baseline: "Matches prospectus";
+   - otherwise: "3 settings differ from prospectus", in the warning colour.
+   - Clicking or hovering the badge lists the differing settings with their baseline values (e.g. "Top N: 3 (prospectus 4)").
+   - The changed parameter chips in the control strip stay highlighted for as long as they differ, not only briefly.
+   - The "Extend sample to latest data" toggle counts as a difference.
+2. **The Adjust panel cannot be closed by clicking outside it.**
+   - Replace it with a modal `st.dialog` holding the controls and two buttons: "Apply" (applies all changes at once, closes the dialog via `st.rerun()`) and "Cancel".
+   - It must also close with Esc, the close icon and a click on the backdrop.
+   - Changes inside the dialog are staged in `st.session_state` and applied only on Apply, so moving a slider does not rerun the whole backtest.
+   - If the pinned Streamlit version cannot do this, use the closest native behaviour, and make sure that a click outside the panel closes it.
+   - Check that no custom CSS or iframe overlay is swallowing outside clicks.

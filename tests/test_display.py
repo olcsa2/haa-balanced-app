@@ -62,9 +62,14 @@ def test_defensive_slots_canary_off():
 def test_differing_parameters():
     assert ui.differing_parameters(Params(), False) == []
     names = ui.differing_parameters(Params(top_n=3, start="2015-01"), True)
-    assert names == ["top_n", "display period", "latest data"]
+    assert names == ["top_n", "period", "data"]          # the latest-data toggle counts as a difference
     assert "Matches prospectus" in ui.badge_html(Params(), False)
-    assert "3 settings differ" in ui.badge_html(Params(top_n=3, start="2015-01"), True)
+    badge = ui.badge_html(Params(top_n=3, start="2015-01"), True)
+    assert "3 settings differ" in badge
+    # the badge lists each difference with its prospectus value
+    assert "Top N: 3 (prospectus 4)" in badge
+    assert "Price data: latest snapshot (prospectus frozen prospectus snapshot)" in badge
+    assert ui.differences(Params(tc_bps=25), False) == [("tc_bps", "25 bp", "10 bp")]
 
 
 def test_delta_chip():

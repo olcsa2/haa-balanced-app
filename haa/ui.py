@@ -14,6 +14,7 @@ import pandas as pd
 import streamlit as st
 
 from haa import config
+from haa.content import load_copy
 from haa.core import REBALANCE_MONTHS, Params, run_backtest
 from haa.data import last_trading_day_of_month, load_snapshot, refresh_with_live
 
@@ -141,7 +142,12 @@ def next_rebalance_date(last_close, rebalance):
 # ---------- shell: stylesheet, top bar, entrance ----------
 
 def inject_css():
-    """Inject assets/style.css once per run (from app.py)."""
+    """Inject assets/fonts.css and assets/style.css once per run (from app.py).
+
+    The font rules go in their own block: if Streamlit's HTML sanitizer ever
+    drops them, the rest of the stylesheet still applies.
+    """
+    st.html(f"<style>{(STYLE_FILE.parent / 'fonts.css').read_text(encoding='utf-8')}</style>")
     st.html(f"<style>{STYLE_FILE.read_text(encoding='utf-8')}</style>")
 
 
@@ -170,36 +176,65 @@ def entrance(page_name):
 
 def differing_parameters(params, use_latest):
     """Names of the settings that differ from the prospectus baseline."""
-    baseline = Params()
-    names = []
-    for field in fields(Params):
-        if field.name in ("start", "end", "canary"):
-            continue
-        if getattr(params, field.name) != getattr(baseline, field.name):
-            names.append(field.name)
-    if params.start is not None or params.end is not None:
-        names.append("display period")
-    if use_latest:
-        names.append("latest data")
-    return names
+    return [name for name, _, _ in differences(params, use_latest)]
+
+
+def _setting_text(name, params, use_latest):
+    """How one setting is shown in the badge list and the chips."""
+    if name == "top_n":
+        return str(params.top_n)
+    if name == "lookbacks":
+        return "-".join(str(x) for x in params.lookbacks) + " months"
+    if name == "tc_bps":
+        return f"{params.tc_bps:g} bp"
+    if name == "use_canary":
+        return "on" if params.use_canary else "off"
+    if name == "rebalance":
+        return REBALANCE_LABELS[params.rebalance].lower()
+    if name == "execution":
+        return "signal close" if params.execution == "close" else "next trading day close"
+    if name == "turnover_model":
+        return "target-to-target" if params.turnover_model == "target" else "drift-adjusted"
+    if name == "period":
+        return f"{params.start or 'start'} – {params.end or 'end'}" if (params.start or params.end) else "full sample"
+    if name == "data":
+        return "latest snapshot" if use_latest else "frozen prospectus snapshot"
+    raise KeyError(name)
+
+
+SETTINGS = ["top_n", "lookbacks", "tc_bps", "use_canary", "rebalance", "execution", "turnover_model", "period", "data"]
+
+
+def differences(params, use_latest):
+    """(setting, current text, prospectus text) for every setting that differs from the baseline.
+    The latest-data toggle and the display period count as differences."""
+    base = Params()
+    out = []
+    for name in SETTINGS:
+        now, then = _setting_text(name, params, use_latest), _setting_text(name, base, False)
+        if now != then:
+            out.append((name, now, then))
+    return out
 
 
 def badge_html(params, use_latest, pulse=False):
-    """'Matches prospectus' badge, or how many settings differ from it."""
-    differing = differing_parameters(params, use_latest)
-    if not differing:
+    """'Matches prospectus', or 'N settings differ from prospectus' (warning colour) with the
+    list of differences on hover or click (a <details> element, no script needed)."""
+    t = load_copy()["topbar"]
+    diffs = differences(params, use_latest)
+    if not diffs:
         extra = " pulse" if pulse else ""
-        return (f'<span class="badge match{extra}" title="All parameters equal the notebook baseline '
-                f'and the frozen prospectus snapshot is used.">✓ Matches prospectus</span>')
-    count = len(differing)
-    word = "setting differs" if count == 1 else "settings differ"
-    listed = html.escape(", ".join(differing))
-    return f'<span class="badge differ" title="Differs from the prospectus: {listed}">{count} {word} from prospectus</span>'
+        return f'<span class="badge match{extra}" title="{html.escape(t["badge_match_hint"])}">✓ {html.escape(t["badge_match"])}</span>'
+    label = t["badge_differ_one"] if len(diffs) == 1 else t["badge_differ_many"].format(n=len(diffs))
+    items = "".join(f"<li>{html.escape(t['diff_item'].format(label=t['diff_labels'][name], value=now, base=then))}</li>"
+                    for name, now, then in diffs)
+    return (f'<details class="badge-wrap"><summary class="badge differ">{html.escape(label)}</summary>'
+            f'<div class="diff-list" role="tooltip"><b>{html.escape(t["badge_list_title"])}</b><ul>{items}</ul></div></details>')
 
 
 def _badge_should_pulse(params, use_latest):
     """Pulse once when the parameters (re)turn to the baseline."""
-    matches = not differing_parameters(params, use_latest)
+    matches = not differences(params, use_latest)
     previous = st.session_state.get("_badge_matched")
     st.session_state["_badge_matched"] = matches
     return matches and previous is not True
@@ -207,25 +242,26 @@ def _badge_should_pulse(params, use_latest):
 
 def topbar(pages, current, params, use_latest):
     """Sticky top bar on every page: wordmark (with the disclaimer under it), page tabs,
-    the data snapshot pill and the baseline badge.
+    the data snapshot pill and the baseline badge. Words come from content/home_copy.yaml.
 
     The tabs are st.page_link elements (Streamlit's own top navigation can hold
     neither the pill nor the badge). The active tab carries a CSS anchor; a
     single capsule slides to it.
     """
+    t = load_copy()["topbar"]
     prices = load_prices(use_latest)
-    source = "Latest data" if use_latest else "Snapshot"
+    pill = (t["latest"] if use_latest else t["snapshot"]).format(date=f"{prices.index[-1]:%d %b %Y}")
     pulse = _badge_should_pulse(params, use_latest)
     with st.container(key="topbar", horizontal=True, vertical_alignment="center", gap="medium"):
         with st.container(key="brand", width="content", gap=None):
-            st.page_link(pages[0], label="HAA-Balanced")
-            st.html(f'<span class="tb-disclaimer">{DISCLAIMER}</span>')
+            st.page_link(pages[0], label=t["wordmark"])
+            st.html(f'<span class="tb-disclaimer">{html.escape(t["disclaimer"])}</span>')
         with st.container(key="nav", horizontal=True, vertical_alignment="center", gap=None):
             for page in pages:
                 with st.container(key=f"nav_{_slug(page)}", width="content"):
                     st.page_link(page, label=page.title)
         with st.container(key="tools", horizontal=True, vertical_alignment="center", width="content", gap="small"):
-            st.html(f'<span class="pill"><span class="dot"></span>{source} · {prices.index[-1]:%d %b %Y}</span>'
+            st.html(f'<span class="pill"><span class="dot"></span>{html.escape(pill)}</span>'
                     f"{badge_html(params, use_latest, pulse)}")
     active = f".st-key-nav_{_slug(current)} [data-testid='stPageLink-NavLink']"
     st.html(f"<style>{active} {{ anchor-name: --nav-active; }} {active} p {{ color: var(--text) !important; }}"
@@ -242,15 +278,19 @@ def skeleton(lines=3, tall=True):
     return f'<div class="skeleton" aria-busy="true" aria-label="Loading">{blocks}</div>'
 
 
-# ---------- parameters: a store that outlives the widgets, and the control strip ----------
+# ---------- parameters: the store, the control strip and the Adjust dialog ----------
 #
-# The controls exist only on the analytical pages. Streamlit forgets a widget's
-# value when a page without that widget runs, so the values live in "store"
-# keys (p_...) that no widget owns. Each widget (w_...) is filled from the store
-# when it is created and writes back to it when it changes.
+# The settings live in "store" keys (p_...) in session state, so they persist
+# across pages. The Adjust dialog edits staged copies (d_...) and writes them to
+# the store only on Apply, so moving a slider reruns only the dialog, not the
+# backtest.
 
 def _store_key(widget_key):
     return "p_" + widget_key[2:]
+
+
+def _dialog_key(widget_key):
+    return "d_" + widget_key[2:]
 
 
 def init_store():
@@ -260,18 +300,11 @@ def init_store():
     st.session_state.setdefault("p_period", None)
 
 
-def _sync(widget_key):
-    """Widget callback: copy the new widget value into the store."""
-    st.session_state[_store_key(widget_key)] = st.session_state[widget_key]
-
-
 def reset_to_baseline():
     """Callback of the reset button: every parameter back to the prospectus baseline."""
     for key, value in DEFAULTS.items():
         st.session_state[_store_key(key)] = value
-        st.session_state.pop(key, None)
     st.session_state["p_period"] = None
-    st.session_state.pop("w_period", None)
 
 
 def _months(params, use_latest):
@@ -279,15 +312,20 @@ def _months(params, use_latest):
     return [m.strftime("%Y-%m") for m in cached_backtest(params, use_latest).returns.index]
 
 
+def _params_from(values):
+    """Params (without display period) and use_latest from a dict of store or dialog values."""
+    lookbacks = values["lookbacks"] or list(config.LOOKBACKS)
+    params = Params(top_n=int(values["top_n"]), lookbacks=tuple(sorted(lookbacks)), tc_bps=float(values["tc_bps"]),
+                    use_canary=bool(values["canary"]), rebalance=values["rebalance"], execution=values["execution"],
+                    turnover_model=values["turnover"])
+    return params, bool(values["latest"])
+
+
 def params_from_store():
     """(params, use_latest) from the stored values, display period included."""
     init_store()
     s = st.session_state
-    lookbacks = s["p_lookbacks"] or list(config.LOOKBACKS)
-    use_latest = bool(s["p_latest"])
-    params = Params(top_n=int(s["p_top_n"]), lookbacks=tuple(sorted(lookbacks)), tc_bps=float(s["p_tc_bps"]),
-                    use_canary=bool(s["p_canary"]), rebalance=s["p_rebalance"], execution=s["p_execution"],
-                    turnover_model=s["p_turnover"])
+    params, use_latest = _params_from({key[2:]: s[_store_key(key)] for key in DEFAULTS})
     period = s.get("p_period")
     months = _months(params, use_latest)
     if not period or period[0] not in months or period[1] not in months:
@@ -297,99 +335,100 @@ def params_from_store():
     return replace(params, start=start, end=end), use_latest
 
 
-def _widget(kind, label, key, **kwargs):
-    """Create one control, filled from the store and writing back to it."""
-    if key not in st.session_state:
-        st.session_state[key] = st.session_state[_store_key(key)]
-    return kind(label, key=key, on_change=_sync, args=(key,), **kwargs)
-
-
 def _chips(params, use_latest):
-    """Short labels of the current settings: (name, text)."""
+    """Short labels of the current settings: (setting, text)."""
     return [
         ("top_n", f"Top {params.top_n}"),
         ("lookbacks", "-".join(str(x) for x in params.lookbacks)),
         ("tc_bps", f"{params.tc_bps:g} bp"),
-        ("canary", "Canary on" if params.use_canary else "Canary off"),
+        ("use_canary", "Canary on" if params.use_canary else "Canary off"),
         ("rebalance", REBALANCE_LABELS[params.rebalance]),
         ("execution", "Close" if params.execution == "close" else "Next day"),
-        ("turnover", "Target turnover" if params.turnover_model == "target" else "Drift turnover"),
-        ("sample", "Latest data" if use_latest else "Prospectus data"),
+        ("turnover_model", "Target turnover" if params.turnover_model == "target" else "Drift turnover"),
+        ("data", "Latest data" if use_latest else "Prospectus data"),
         ("period", f"{params.start or 'start'} – {params.end or 'end'}" if (params.start or params.end) else "Full sample"),
     ]
 
 
+def _open_adjust():
+    """Callback of the Adjust button: stage the current settings for the dialog."""
+    for key in DEFAULTS:
+        st.session_state[_dialog_key(key)] = st.session_state[_store_key(key)]
+    st.session_state["d_period"] = st.session_state.get("p_period")
+
+
 def control_strip(page_slug):
-    """One line under the top bar: chips with the current settings, 'Adjust' (all controls)
-    and 'Reset to baseline'. A chip that just changed lights up once."""
+    """One line under the top bar: chips with the current settings (a chip stays highlighted
+    while it differs from the prospectus), Adjust (opens the dialog) and Reset to baseline."""
+    t = load_copy()["topbar"]
     params, use_latest = current_params()
-    chips = _chips(params, use_latest)
-    previous = st.session_state.get("_strip_chips")
-    st.session_state["_strip_chips"] = dict(chips)
-    baseline = dict(_chips(Params(), False))
-    html_chips = ""
-    for name, text in chips:
-        css = "chip"
-        if text != baseline[name]:
-            css += " off"
-        if previous is not None and previous.get(name) != text:
-            css += " changed"
-        html_chips += f'<span class="{css}">{html.escape(text)}</span>'
+    differing = {name for name, _, _ in differences(params, use_latest)}
+    chips = "".join(f'<span class="chip{" off" if name in differing else ""}">{html.escape(text)}</span>'
+                    for name, text in _chips(params, use_latest))
     with st.container(key="strip", horizontal=True, vertical_alignment="center", gap="small"):
-        st.html(f'<div class="chips" aria-label="Current settings">{html_chips}</div>')
-        with st.expander("Adjust", icon=":material/tune:", key=f"adjust_{page_slug}", width=124):
-            _controls(params, use_latest)
-        st.button("Reset to baseline", on_click=reset_to_baseline, key="strip_reset", type="tertiary",
-                  disabled=not differing_parameters(params, use_latest))
+        st.html(f'<div class="chips" aria-label="Current settings">{chips}</div>')
+        if st.button(t["adjust"], key=f"adjust_{page_slug}", icon=":material/tune:", on_click=_open_adjust):
+            adjust_dialog()
+        st.button(t["reset"], on_click=reset_to_baseline, key="strip_reset", type="tertiary", disabled=not differing)
 
 
 def _group(title):
     st.html(f'<div class="deck-label">{title}</div>')
 
 
-def _controls(params, use_latest):
-    """All parameter controls, grouped as Signal / Portfolio / Costs & execution / Sample."""
-    st.html('<div class="deck-head"><div class="deck-title">Assumptions</div><p class="deck-note">Every analytical page '
-            'uses these settings. The strategy always runs on the full sample; the display period only selects the '
-            'months shown.</p></div>')
+@st.dialog("Assumptions", width="large")
+def adjust_dialog():
+    """All parameter controls, staged in d_... keys; Apply writes them to the store and reruns.
+    Esc, the close icon and a click on the backdrop close the dialog without applying."""
+    t = load_copy()["topbar"]
+    s = st.session_state
+    if "d_top_n" not in s:                            # opened without the callback (should not happen)
+        _open_adjust()
+    st.html(f'<p class="deck-note">{html.escape(t["dialog_note"])}</p>')
     signal, portfolio, costs, sample = st.columns(4, gap="medium")
     with signal:
         _group("Signal")
-        _widget(st.toggle, "Canary rule (TIP) on", "w_canary",
-                help="When on, a non-positive TIP momentum sends 100% to the better of BIL and IEF.")
-        _widget(st.multiselect, "Momentum lookbacks (months)", "w_lookbacks", options=LOOKBACK_CHOICES,
-                help="Momentum = average return over these windows.")
-        if not st.session_state["w_lookbacks"]:
-            st.warning("Choose at least one lookback; using 1, 3, 6, 12.")
+        st.toggle("Canary rule (TIP) on", key="d_canary",
+                  help="When on, a TIP momentum score of zero or less sends 100% to the better of BIL and IEF.")
+        st.multiselect("Momentum lookbacks (months)", LOOKBACK_CHOICES, key="d_lookbacks",
+                       help="Momentum score = average return over these windows.")
+        if not s["d_lookbacks"]:
+            st.warning("Choose at least one lookback; 1, 3, 6, 12 is used.")
     with portfolio:
         _group("Portfolio")
-        _widget(st.slider, "Offensive ETFs held (TOP_N)", "w_top_n", min_value=1, max_value=len(config.OFFENSIVE),
-                help="How many of the 8 offensive ETFs are held, 1/N each.")
-        _widget(st.radio, "Rebalance frequency", "w_rebalance", options=list(REBALANCE_LABELS),
-                format_func=REBALANCE_LABELS.get, horizontal=True,
-                help="Signals are computed every month; holdings are reset to target only on these dates.")
+        st.slider("Offensive ETFs held (TOP_N)", 1, len(config.OFFENSIVE), key="d_top_n",
+                  help="How many of the 8 offensive ETFs are held, 1/N each.")
+        st.radio("Rebalance frequency", list(REBALANCE_LABELS), key="d_rebalance", format_func=REBALANCE_LABELS.get,
+                 help="Signals are computed every month; holdings are reset to target only on these dates.")
     with costs:
         _group("Costs &amp; execution")
-        _widget(st.number_input, "Transaction cost (bp per dollar traded)", "w_tc_bps", min_value=0.0,
-                max_value=200.0, step=1.0)
-        _widget(st.radio, "Execution price", "w_execution", options=list(EXECUTION_LABELS),
-                format_func=EXECUTION_LABELS.get,
-                help="Trade at the same close as the signal (notebook) or at the next trading day's close.")
-        _widget(st.radio, "Turnover model", "w_turnover", options=list(TURNOVER_LABELS),
-                format_func=TURNOVER_LABELS.get,
-                help="Target-to-target ignores weight drift inside the month; drift-adjusted includes it.")
+        st.number_input("Transaction cost (bp per dollar traded)", 0.0, 200.0, step=1.0, key="d_tc_bps")
+        st.radio("Execution price", list(EXECUTION_LABELS), key="d_execution", format_func=EXECUTION_LABELS.get,
+                 help="Trade at the same close as the signal (notebook) or at the next trading day's close.")
+        st.radio("Turnover model", list(TURNOVER_LABELS), key="d_turnover", format_func=TURNOVER_LABELS.get,
+                 help="Target-to-target ignores weight drift inside the month; drift-adjusted includes it.")
     with sample:
         _group("Sample")
-        _widget(st.toggle, "Extend sample to latest data", "w_latest",
-                help="Use the daily-updated snapshot instead of the frozen prospectus snapshot.")
-        months = _months(replace(params, start=None, end=None), use_latest)
-        stored = st.session_state.get("p_period")
-        if not stored or stored[0] not in months or stored[1] not in months:
-            stored = (months[0], months[-1])
-        if "w_period" not in st.session_state or tuple(st.session_state["w_period"]) != tuple(stored):
-            st.session_state["w_period"] = stored
-        st.select_slider("Display period", options=months, key="w_period", on_change=_sync, args=("w_period",),
+        st.toggle("Extend sample to latest data", key="d_latest",
+                  help="Use the daily-updated snapshot instead of the frozen prospectus snapshot.")
+        staged, latest = _params_from({key[2:]: s[_dialog_key(key)] for key in DEFAULTS})
+        months = _months(staged, latest)
+        period = s.get("d_period")
+        if not period or period[0] not in months or period[1] not in months:
+            s["d_period"] = (months[0], months[-1])
+        st.select_slider("Display period", options=months, key="d_period",
                          help="Measures and charts use only these months. The strategy itself always runs on the full sample.")
+    with st.container(horizontal=True, horizontal_alignment="right", gap="small"):
+        cancel = st.button(t["cancel"], key="d_cancel")
+        apply = st.button(t["apply"], key="d_apply", type="primary")
+    if apply:
+        for key in DEFAULTS:
+            s[_store_key(key)] = s[_dialog_key(key)]
+        period = tuple(s["d_period"])
+        s["p_period"] = None if period == (months[0], months[-1]) else period
+        st.rerun()
+    if cancel:
+        st.rerun()
 
 
 def _slug(page):
@@ -410,23 +449,47 @@ def current_result():
 # ---------- home page ----------
 
 @st.cache_data(show_spinner=False, max_entries=4)
-def _landing_page(template_modified, latest_modified):
-    """The home page HTML (cached; it only changes with the template or the latest snapshot)."""
-    from haa.landing import landing_data, landing_html
+def _home_parts(files_modified):
+    """Everything the home page shows (cached; rebuilt only when a source file changes)."""
+    from haa.landing import build
     from haa.related import race
     base = baseline_result()
     race_returns, race_turnover = race(base)
     after = cached_backtest(Params(start="2023-03"), True)
-    return landing_html(landing_data(base, load_prices(False), race_returns, race_turnover, after), DISCLAIMER)
+    return build(base, load_prices(False), race_returns, race_turnover, after)
 
 
 def home():
-    """The home page: one full-width component, cover + intro + scroll story. It sizes
-    itself to its content, so the page scrolls as one."""
-    from haa.landing import TEMPLATE_FILE
-    page = _landing_page(TEMPLATE_FILE.stat().st_mtime, config.LATEST_FILE.stat().st_mtime)
-    with st.container(key="home"):
-        st.iframe(page, height=9000)
+    """The home page: the hero frame (sized by CSS to the window), then the story sections.
+    Every chart frame has a fixed height, so nothing moves after load."""
+    from haa.content import COPY_FILE
+    from haa.landing import FRAME_CSS, FRAME_JS, HEIGHTS
+    files = (COPY_FILE, FRAME_CSS, FRAME_JS, config.LATEST_FILE, Path(__file__).parent / "landing.py")
+    parts = _home_parts(tuple(f.stat().st_mtime for f in files))
+    with st.container(key="hero"):
+        st.iframe(parts["hero"], height=760)
+    with st.container(key="story"):
+        st.html(parts["drawdowns_head"])
+        st.iframe(parts["drawdowns"], height=HEIGHTS["drawdowns"])
+        st.html(parts["drawdowns_after"])
+        st.html(parts["allocation_head"])
+        st.iframe(parts["allocation"], height=HEIGHTS["allocation"])
+        st.html(parts["ranking_head"])
+        st.iframe(parts["ranking"], height=HEIGHTS["ranking"])
+        st.html(parts["origins_head"] + parts["timeline"] + parts["tree_head"])
+        st.iframe(parts["tree"], height=HEIGHTS["tree"])
+        st.html(parts["relatives"])
+        st.html(parts["race_head"])
+        st.iframe(parts["race"], height=HEIGHTS["race"])
+        st.html(parts["race_after"])
+        st.html(parts["results_head"] + parts["results"])
+        end = parts["end"]
+        st.html(f'<div class="home-head"><h2 class="home-h2">{html.escape(end["title"])}</h2>'
+                f'<p class="home-lede">{html.escape(end["text"])}</p></div>')
+        with st.container(key="home_cta", horizontal=True, gap="small"):
+            st.page_link("app_pages/1_Backtest.py", label=end["button_backtest"])
+            st.page_link("app_pages/3_Live_signal.py", label=end["button_live"])
+        st.html(f'<p class="home-note">{html.escape(end["disclaimer"])} {html.escape(end["no_broker"])}</p>' + parts["sources"])
 
 
 # ---------- page text ----------
