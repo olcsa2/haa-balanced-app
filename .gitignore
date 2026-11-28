@@ -1,0 +1,29 @@
+# Secrets (never commit; use .streamlit/secrets.toml.example for placeholders)
+.streamlit/secrets.toml
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Notebook figure outputs
+fig_*.png
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Claude Code local settings (launch.json is committed)
+.claude/settings.local.json
+
+# Design audit screenshots (local only)
+audit/
