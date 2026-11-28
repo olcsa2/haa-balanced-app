@@ -1,0 +1,57 @@
+[server]
+headless = true
+enableStaticServing = true      # serves static/ (self-hosted fonts) at app/static/
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"         # no developer menu in the header
+
+# Colours and fonts follow DESIGN.md ("canary" identity). Dark only.
+[theme]
+base = "dark"
+primaryColor = "#4d6680"        # neutral slate for controls; yellow is reserved for HAA and the signal
+backgroundColor = "#0b0f14"     # --ink
+secondaryBackgroundColor = "#18202a"  # --raised (inputs)
+textColor = "#edf1f4"           # --text
+linkColor = "#8fb3d9"
+borderColor = "#222c38"         # --line
+showWidgetBorder = true
+dataframeBorderColor = "#222c38"
+dataframeHeaderBackgroundColor = "#11161d"
+dataframeHeaderTextColor = "#8d99a6"
+greenColor = "#4cc38a"
+redColor = "#ef6b6b"
+yellowColor = "#f2c94c"
+baseRadius = "8px"
+buttonRadius = "8px"
+paddingTop = "0rem"
+font = "Hanken Grotesk, system-ui, -apple-system, Segoe UI, sans-serif"
+headingFont = "Fraunces, Georgia, Times New Roman, serif"
+codeFont = "JetBrains Mono, ui-monospace, Consolas, monospace"
+headingFontWeights = [560, 560, 560, 540, 540, 540]
+metricValueFontSize = "2.4rem"
+
+[[theme.fontFaces]]
+family = "Fraunces"
+url = "app/static/fonts/fraunces-latin-standard-normal.woff2"
+weight = "100 900"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Hanken Grotesk"
+url = "app/static/fonts/hanken-grotesk-latin-wght-normal.woff2"
+weight = "100 900"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "JetBrains Mono"
+url = "app/static/fonts/jetbrains-mono-latin-wght-normal.woff2"
+weight = "100 800"
+style = "normal"
+
+[theme.sidebar]
+backgroundColor = "#0e131a"
+secondaryBackgroundColor = "#18202a"
+borderColor = "#222c38"
