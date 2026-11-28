@@ -12,7 +12,7 @@ base_params, use_latest = ui.current_params()
 base_result = ui.current_result()
 
 ui.page_header("02 — Robustness", "Robustness",
-               "Each comparison changes one assumption and keeps all other settings from Assumptions. "
+               "Each comparison changes one assumption and keeps all other sidebar settings. "
                "Results that hold up across these checks are more trustworthy than a single backtest.")
 st.html(ui.sample_line(base_result))
 
@@ -84,7 +84,7 @@ sharpe_grid = pd.DataFrame(rows).T
 with heat_slot.container():
     st.plotly_chart(charts.sharpe_heatmap(sharpe_grid, benchmark, ("4 ETFs", "10 bp")),
                     theme=None, config=charts.PLAIN_CONFIG)
-st.html('<p class="footnote">▲ above and ▼ below the 60/40 Sharpe ratio. Other settings as under Assumptions.</p>')
+st.html('<p class="footnote">▲ above and ▼ below the 60/40 Sharpe ratio. Other settings as in the sidebar.</p>')
 
 # ---------- one-at-a-time checks ----------
 ui.section("Canary rule on vs off",
@@ -119,5 +119,5 @@ comparison({
 })
 
 st.html('<p class="footnote">All numbers are for HAA (net) against 60/40, over the display period chosen '
-        "under Assumptions unless the column says otherwise. The highlighted column is the first scenario "
+        "in the sidebar unless the column says otherwise. The highlighted column is the first scenario "
         "of each comparison.</p>")

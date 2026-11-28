@@ -1,4 +1,4 @@
-"""Unit tests of GEM and Faber GTAA-5 (Story page, app only)."""
+"""Unit tests of GEM and Faber GTAA-5 (Origins page, app only)."""
 
 import numpy as np
 import pandas as pd

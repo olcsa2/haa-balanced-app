@@ -35,7 +35,7 @@ st.markdown(f"""
 - The prospectus baseline uses a frozen snapshot from {config.START_DATE} to {config.END_DATE}
   (exclusive). The backtest period is Aug 2008 – Oct 2026, because the first signal needs 12 months
   of history.
-- "Extend to latest data" (under Assumptions) switches to a snapshot that a GitHub Action refreshes every weekday.
+- "Extend sample to latest data" switches to a snapshot that a GitHub Action refreshes every weekday.
   A month that has not finished yet is left out of the backtest.
 """)
 
