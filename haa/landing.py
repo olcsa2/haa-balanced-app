@@ -138,6 +138,33 @@ def drawdowns(wealth):
     return out
 
 
+def running_metrics(returns, rf):
+    """CAGR, Sharpe ratio and max drawdown measured from the start up to each month-end.
+
+    Same definitions as calc_metrics (notebook section 8), so the last values equal
+    Table 1. Index 0 is the start (nothing measured yet). CAGR and Sharpe are shown
+    only from month 12 on, because shorter windows give meaningless annualised figures.
+    """
+    cagr, sharpe, mdd = [None], [None], [0.0]
+    wealth, peak, worst = 1.0, 1.0, 0.0
+    excess = (returns - rf.loc[returns.index]).tolist()
+    for k, r in enumerate(returns.tolist(), start=1):
+        wealth *= 1 + r
+        peak = max(peak, wealth)
+        worst = min(worst, wealth / peak - 1)
+        mdd.append(round(worst, 6))
+        if k < 12:
+            cagr.append(None)
+            sharpe.append(None)
+            continue
+        cagr.append(round(wealth ** (12 / k) - 1, 6))
+        window = excess[:k]
+        mean = sum(window) / k
+        std = math.sqrt(sum((x - mean) ** 2 for x in window) / (k - 1))
+        sharpe.append(round(mean / std * math.sqrt(12), 4) if std > 0 else None)
+    return {"cagr": cagr, "sharpe": sharpe, "mdd": mdd}
+
+
 def crisis_windows(months):
     """Index range (first, last return month) of each crisis window."""
     labels = [m.strftime("%Y-%m") for m in months]
@@ -231,6 +258,7 @@ def landing_data(base, prices, race_returns, race_turnover, after):
                        "spy": float(table.loc[row, config.BENCH_SPY])}
                  for key, row in (("cagr", "CAGR"), ("sharpe", "Sharpe ratio"), ("mdd", "Max drawdown"))},
         "wealth": series,
+        "running": {name: running_metrics(base.returns[name], base.rf) for name in names},
         "crises": crisis_windows(months),
         "drawdown": {name: drawdowns(w) for name, w in series.items()},
         "daily_mdd": {name: float(dd_table.loc[name, "Daily data"]) for name in names},
@@ -324,15 +352,20 @@ def hero_frame(d, c):
     ends = [y(w[config.HAA_NET][-1]), y(w[config.BENCH_6040][-1]), y(w[config.BENCH_SPY][-1])]
     placed = spread_labels(ends, 7, fixed=0)
 
-    def kpi(label, value, sub):
-        return f'<div class="kpi"><span class="k">{esc(label)}</span><b>{value}</b><span class="vs">{esc(sub)}</span></div>'
+    def kpi(key, label, value, sub):
+        # the HTML holds the final (prospectus) values; the playback counts towards them
+        return (f'<div class="kpi" data-m="{key}"><span class="k">{esc(label)}</span><b class="v">{value}</b>'
+                f'<span class="vs">{sub}</span></div>')
 
-    kpis = (kpi(h["kpi_cagr"], pct(k["cagr"]["haa"]),
-                h["kpi_compare"].format(b6040=pct(k["cagr"]["b6040"]), spy=pct(k["cagr"]["spy"])))
-            + kpi(h["kpi_sharpe"], f"{k['sharpe']['haa']:.2f}",
-                  h["kpi_compare"].format(b6040=f"{k['sharpe']['b6040']:.2f}", spy=f"{k['sharpe']['spy']:.2f}"))
-            + kpi(h["kpi_mdd"], pct(k["mdd"]["haa"]),
-                  h["kpi_compare"].format(b6040=pct(k["mdd"]["b6040"]), spy=pct(k["mdd"]["spy"]))))
+    def compare(b6040, spy):
+        return h["kpi_compare"].format(b6040=f'<i class="c6040">{b6040}</i>', spy=f'<i class="cspy">{spy}</i>')
+
+    kpis = (kpi("cagr", h["kpi_cagr"], pct(k["cagr"]["haa"]), compare(pct(k["cagr"]["b6040"]), pct(k["cagr"]["spy"])))
+            + kpi("sharpe", h["kpi_sharpe"], f"{k['sharpe']['haa']:.2f}",
+                  compare(f"{k['sharpe']['b6040']:.2f}", f"{k['sharpe']['spy']:.2f}"))
+            + kpi("mdd", h["kpi_mdd"], pct(k["mdd"]["haa"]), compare(pct(k["mdd"]["b6040"]), pct(k["mdd"]["spy"]))))
+    caption = h["kpi_caption"].format(start=d["labels"][1], end=f'<span id="kpi-to">{esc(d["labels"][-1])}</span>')
+    kpis = f'<div class="kpis"><p class="kcap">{caption}</p><div class="krow">{kpis}</div></div>'
     final = f"{d['labels'][-1]} · ×{w[config.HAA_NET][-1]:.2f}"
     body = f"""
 <main class="hero">
@@ -342,7 +375,7 @@ def hero_frame(d, c):
       <h1 class="title">{esc(h['title'])}</h1>
       <p class="desc">{esc(h['descriptor'])}</p>
     </div>
-    <div class="kpis">{kpis}</div>
+    {kpis}
   </header>
   <section class="chart" aria-label="{esc(h['chart_label'])}">
     <div class="legend"><span><i class="sw haa"></i>{esc(h['legend_haa'])}</span><span><i class="sw b6040"></i>{esc(h['legend_6040'])}</span>
@@ -362,7 +395,11 @@ def hero_frame(d, c):
   <footer class="foot"><button class="replay" id="replay" type="button">{esc(h['replay'])}</button>
     <span class="next">{esc(h['next'])} ↓</span></footer>
 </main>"""
-    data = {"haa": w[config.HAA_NET], "labels": d["labels"], "n": n, "lo": lo, "hi": hi}
+    run = d["running"]
+    crisis_months = sorted({i for c in d["crises"] for i in range(c["a"], c["b"] + 1)})
+    data = {"haa": w[config.HAA_NET], "labels": d["labels"], "n": n, "lo": lo, "hi": hi,
+            "run": {"haa": run[config.HAA_NET], "b6040": run[config.BENCH_6040], "spy": run[config.BENCH_SPY]},
+            "slow": crisis_months}
     return frame("hero", body, data)
 
 
@@ -418,7 +455,7 @@ def allocation_frame(d, c):
         bottom = []
         for i in reversed(range(n)):
             bottom += [(_x(i + 1, n), 100 - below[i] * 100), (_x(i, n), 100 - below[i] * 100)]
-        areas += f'<path style="fill:{g["colour"]}" d="{path(top + bottom)} Z"/>'
+        areas += f'<path class="area" style="fill:{g["colour"]}" d="{path(top + bottom)} Z"/>'
         below = above
     legend = "".join(f'<span><i class="sw box" style="background:{g["colour"]}"></i>{esc(t[g["key"]])}</span>' for g in d["groups"])
     last = n - 1

@@ -35,15 +35,50 @@ function bezier(x1, y1, x2, y2) {
 }
 
 // ---------- hero: history playback ----------
+// The pen draws the growth of 1 month by month. Time is not spread evenly: crisis
+// months take 2.6x as long, so the playback slows down where the story happens.
+// The three headline numbers are measured from the start up to the pen's month,
+// so they evolve with the history and land exactly on the prospectus values.
+const FULL_MS = 7600, REPEAT_MS = 3200;
 function hero() {
   const plot = $("plot"), lines = $("lines"), pen = $("pen"), readout = $("readout");
   const root = document.querySelector("main.hero");
   const n = DATA.n, haa = DATA.haa, lo = Math.log(DATA.lo), hi = Math.log(DATA.hi);
   const finalText = readout.textContent;
   const bands = Array.from(document.querySelectorAll(".band[data-a], .clabel[data-a]"));
-  const ease = bezier(0.55, 0, 0.2, 1);           // ease-in-out with a long deceleration at the end
-  let raf = 0;
+  const kpiTo = $("kpi-to"), finalTo = kpiTo ? kpiTo.textContent : "";
+  const kpis = Array.from(document.querySelectorAll(".kpi[data-m]")).map(el => ({
+    key: el.dataset.m, v: el.querySelector(".v"), a: el.querySelector(".c6040"), b: el.querySelector(".cspy"),
+    finals: [el.querySelector(".v").textContent, (el.querySelector(".c6040") || {}).textContent,
+             (el.querySelector(".cspy") || {}).textContent] }));
+  const ease = bezier(0.42, 0, 0.18, 1);          // gentle start, long and soft deceleration
   const yPct = v => 100 - (Math.log(v) - lo) / (hi - lo) * 100;
+  let raf = 0;
+
+  // cumulative time weight per month: crisis months are slower
+  const slow = new Set(DATA.slow || []);
+  const cum = [0];
+  for (let i = 0; i < n; i++) cum.push(cum[i] + (slow.has(i) ? 2.6 : 1));
+  const total = cum[n];
+  function monthAt(share) {                        // share of elapsed time -> fractional month k
+    const target = share * total;
+    let a = 0, b = n;
+    while (b - a > 1) { const m = (a + b) >> 1; if (cum[m] <= target) a = m; else b = m; }
+    const span = cum[a + 1] - cum[a];
+    return Math.min(n, a + (span ? (target - cum[a]) / span : 0));
+  }
+
+  const fmt = { cagr: v => pctText(v, 2), mdd: v => pctText(v, 2), sharpe: v => v.toFixed(2).replace("-", "−") };
+  function showKpis(i) {
+    kpis.forEach(k => {
+      const f = fmt[k.key], get = s => DATA.run[s][k.key][i];
+      const val = (x, fallback) => (x === null || x === undefined) ? "–" : f(x);
+      k.v.textContent = val(get("haa"));
+      if (k.a) k.a.textContent = val(get("b6040"));
+      if (k.b) k.b.textContent = val(get("spy"));
+    });
+    if (kpiTo) kpiTo.textContent = DATA.labels[i];
+  }
 
   function place(k) {
     const w = plot.clientWidth, h = plot.clientHeight;
@@ -52,7 +87,9 @@ function hero() {
     const x = k / n;
     lines.style.clipPath = `inset(-8px ${((1 - x) * 100).toFixed(3)}% -8px -8px)`;
     pen.style.transform = `translate(${(x * w).toFixed(1)}px, ${(yPct(v) / 100 * h).toFixed(1)}px)`;
-    readout.textContent = `${DATA.labels[Math.round(k)]} · ×${v.toFixed(2)}`;
+    const month = Math.min(n, Math.round(k));
+    readout.textContent = `${DATA.labels[month]} · ×${v.toFixed(2)}`;
+    showKpis(month);
     bands.forEach(b => { if (k >= +b.dataset.a) b.classList.add("on"); });
   }
   function finish() {
@@ -61,19 +98,25 @@ function hero() {
     pen.style.transform = "";
     pen.style.left = ""; pen.style.top = "";
     readout.textContent = finalText;
+    kpis.forEach(k => { k.v.textContent = k.finals[0]; if (k.a) k.a.textContent = k.finals[1]; if (k.b) k.b.textContent = k.finals[2]; });
+    if (kpiTo) kpiTo.textContent = finalTo;
     bands.forEach(b => b.classList.add("on"));
     root.classList.remove("playing");
     root.classList.add("done");
   }
-  function play(duration) {
+  function play(duration, delay) {
+    cancelAnimationFrame(raf);
     root.classList.remove("done");
     root.classList.add("playing");
     bands.forEach(b => b.classList.remove("on"));
     pen.style.left = "0"; pen.style.top = "0";     // from here on the pen moves only by transform
-    const t0 = performance.now();
+    let t0 = 0, ready = !delay;
+    if (delay) delay.then(() => { ready = true; });
     const step = now => {
+      if (!ready) { raf = requestAnimationFrame(step); return; }
+      if (!t0) t0 = now;                           // start on the first frame after the wait
       const u = Math.min(1, (now - t0) / duration);
-      place(ease(u) * n);
+      place(monthAt(ease(u)));
       if (u < 1) raf = requestAnimationFrame(step); else finish();
     };
     place(0);
@@ -81,11 +124,13 @@ function hero() {
   }
 
   $("skip").addEventListener("click", finish);
-  $("replay").addEventListener("click", () => play(3000));
+  $("replay").addEventListener("click", () => play(FULL_MS));
   if (!motion) { root.classList.add("done"); $("replay").hidden = true; return; }
   let seen = false;
   try { seen = sessionStorage.getItem("haa-playback") === "1"; sessionStorage.setItem("haa-playback", "1"); } catch (e) {}
-  play(seen ? 1000 : 3000);                        // the full playback once per browser session
+  // the start state is shown at once; the movement waits for the fonts plus a short beat
+  const fonts = (document.fonts && document.fonts.ready) || Promise.resolve();
+  play(seen ? REPEAT_MS : FULL_MS, fonts.then(() => new Promise(r => setTimeout(r, 450))));
   window.addEventListener("resize", () => { if (!root.classList.contains("playing")) finish(); });
 }
 

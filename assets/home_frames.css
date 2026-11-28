@@ -45,7 +45,7 @@ button { font-family: var(--body); }
 .clabels { position: absolute; left: 0; right: 0; bottom: 100%; height: 32px; pointer-events: none; }
 .clabel { position: absolute; bottom: 4px; padding-left: 6px; border-left: 1px solid rgba(239, 107, 107, 0.55);
           font: 600 10.5px/1 var(--mono); color: #f0a7a7; white-space: nowrap; }
-.clabel.row1 { bottom: 18px; }
+
 .ticks { position: absolute; inset: 0; pointer-events: none; }
 .tick { position: absolute; right: 100%; margin-right: 9px; transform: translateY(-50%); font: 500 10.5px/1 var(--mono);
         color: var(--dim); white-space: nowrap; }
@@ -54,9 +54,11 @@ button { font-family: var(--body); }
 .endlab { position: absolute; left: 100%; margin-left: 12px; transform: translateY(-50%); font: 600 12px/1 var(--mono); white-space: nowrap; }
 
 /* drawdowns */
-.fill.spy { fill: rgba(201, 143, 107, 0.10); } .stroke.spy { stroke: var(--warm); stroke-width: 1.3; }
-.fill.b6040 { fill: rgba(143, 179, 217, 0.10); } .stroke.b6040 { stroke: var(--cool); stroke-width: 1.3; }
-.fill.haa { fill: rgba(242, 201, 76, 0.20); } .stroke.haa { stroke: var(--accent); stroke-width: 2; }
+/* only HAA is filled; the benchmarks are thin lines, so the three never mix into a grey mass */
+.fill.spy, .fill.b6040 { fill: none; }
+.stroke.spy { stroke: var(--warm); stroke-width: 1.2; opacity: 0.85; }
+.stroke.b6040 { stroke: var(--cool); stroke-width: 1.2; opacity: 0.9; }
+.fill.haa { fill: rgba(242, 201, 76, 0.16); } .stroke.haa { stroke: var(--accent); stroke-width: 2; }
 
 /* reveal once, when the frame first enters the view; it never replays or hides */
 .wipe { position: absolute; inset: 0; }
@@ -87,6 +89,8 @@ button { font-family: var(--body); }
 .canary-row { flex: none; height: 12px; }
 .area-plot { flex: 3; min-height: 80px; margin-bottom: 26px; }
 .tip { stroke: var(--text); stroke-width: 1.5; }
+/* stacked weights: slightly muted fills with hairline separators, so the blocks read as layers */
+.layer path.area { fill-opacity: 0.78; stroke: var(--ink); stroke-width: 0.75; stroke-opacity: 0.9; }
 .zero { stroke: rgba(242, 201, 76, 0.6); stroke-width: 1; }
 .def { fill: rgba(63, 182, 168, 0.14); }
 .canary rect { fill: var(--shelter); }
@@ -151,14 +155,22 @@ button { font-family: var(--body); }
 .hero { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(10px, 2vh, 20px);
         padding: clamp(24px, 4.5vh, 44px) var(--gut) 10px; }
 .hero-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px 56px; }
+.hero-top .intro { min-width: 0; }
 .kicker { margin: 0 0 10px; font: 600 11px/1.4 var(--body); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
 .title { margin: 0; font: 500 clamp(40px, 5vw, 72px)/1.15 var(--display); letter-spacing: -0.02em; }
 .desc { margin: 10px 0 0; max-width: 66ch; color: var(--muted); font-size: clamp(14px, 1.05vw, 16px); line-height: 1.55; }
-.kpis { display: grid; grid-template-columns: repeat(3, minmax(120px, auto)); gap: 0 32px; }
-.kpi .k { display: block; min-height: 2.7em; max-width: 17ch; font: 500 10.5px/1.35 var(--mono); letter-spacing: 0.06em;
-          text-transform: uppercase; color: var(--muted); }
-.kpi b { display: block; margin-top: 4px; font: 450 clamp(26px, 2.5vw, 38px)/1.15 var(--display); color: var(--accent); letter-spacing: -0.01em; }
-.kpi .vs { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.kpis { justify-self: end; }
+.kcap { margin: 0 0 12px; font: 500 11px/1.3 var(--mono); letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
+.kcap #kpi-to { color: var(--text); }
+.krow { display: grid; grid-template-columns: repeat(3, auto); column-gap: clamp(28px, 3vw, 48px);
+        border-top: 1px solid var(--line); padding-top: 12px; }
+.kpi { display: grid; grid-template-rows: auto auto auto; align-content: start; }
+.kpi .k { font: 600 10.5px/1.2 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.kpi b { display: block; margin-top: 8px; min-width: 5.4ch; font: 450 clamp(30px, 2.9vw, 44px)/1 var(--display);
+         font-variant-numeric: tabular-nums lining-nums; font-feature-settings: "tnum" 1, "lnum" 1;
+         color: var(--accent); letter-spacing: -0.01em; white-space: nowrap; }
+.kpi .vs { display: block; margin-top: 9px; font: 500 11px/1.2 var(--mono); color: var(--dim); white-space: nowrap; }
+.kpi .vs i { font-style: normal; } .kpi .vs .c6040 { color: var(--cool); } .kpi .vs .cspy { color: var(--warm); }
 .chart { display: flex; flex-direction: column; min-height: 0; }
 .hero .plot { flex: 1; min-height: 0; margin: 34px 128px 26px 46px; }
 .series .spy { stroke: var(--warm); stroke-width: 1.2; opacity: 0.75; }
@@ -182,11 +194,15 @@ button { font-family: var(--body); }
 .next { font: 500 11.5px/1 var(--body); color: var(--dim); }
 /* motion: the title, line and frame are in place from the start; only opacity fades in */
 .motion .hero-top .intro { animation: fade-in 300ms var(--arrive) both; }
-.motion .band, .motion .clabel { opacity: 0; transition: opacity 450ms var(--arrive); }
-.motion .band.on, .motion .clabel.on { opacity: 1; }
-.motion .kpi, .motion .hero .endlab { opacity: 0; transform: translateY(8px); transition: opacity 600ms var(--arrive), transform 600ms var(--arrive); }
-.motion .done .kpi, .motion .done .endlab { opacity: 1; transform: none; }
-.motion .done .kpi:nth-child(2) { transition-delay: 100ms; } .motion .done .kpi:nth-child(3) { transition-delay: 200ms; }
+.motion .hero .band, .motion .hero .clabel { opacity: 0; transition: opacity 450ms var(--arrive); }
+.motion .hero .band.on, .motion .hero .clabel.on { opacity: 1; }
+.motion .hero-top .kpis { animation: fade-in 500ms var(--arrive) 120ms both; }
+.motion .hero .endlab { opacity: 0; transform: translateX(-6px); transition: opacity 700ms var(--arrive), transform 700ms var(--arrive); }
+.motion .done .endlab { opacity: 1; transform: none; }
+.motion .done .endlab.spy { transition-delay: 120ms; }
+/* the final values settle with a soft colour change, once */
+.motion .playing .kpi b { color: #c9ad5a; }
+.kpi b { transition: color 900ms var(--arrive); }
 .motion .replay { opacity: 0; pointer-events: none; transition: opacity 400ms var(--arrive) 300ms; }
 .motion .done .replay { opacity: 1; pointer-events: auto; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -194,17 +210,20 @@ button { font-family: var(--body); }
 /* ---------- narrow screens ---------- */
 @media (max-width: 900px) {
   .hero-top { grid-template-columns: 1fr; gap: 14px; }
+  .kpis { justify-self: stretch; }
   .r-weights { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .readout-box { height: 118px; }
 }
 @media (max-width: 640px) {
+  .clabel.row1 { bottom: 18px; }
   .yr.half { display: none; }
   .hero { gap: 10px; padding-top: 18px; }
   .kicker { font-size: 10px; margin-bottom: 6px; }
   .desc { font-size: 13.5px; margin-top: 6px; }
-  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
-  .kpi .k { font-size: 9px; max-width: none; }
-  .kpi b { font-size: 22px; }
+  .krow { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; padding-top: 8px; }
+  .kcap { margin-bottom: 8px; font-size: 10px; white-space: normal; }
+  .kpi .k { font-size: 9px; letter-spacing: 0.08em; }
+  .kpi b { font-size: 24px; min-width: 0; margin-top: 6px; }
   .kpi .vs { display: none; }
   .hero .plot { margin: 34px 128px 24px 36px; }
   .readout { font-size: 10.5px; padding: 3px 5px; }

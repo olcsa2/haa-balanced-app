@@ -137,3 +137,18 @@ def test_spread_labels_keeps_a_gap():
     assert max(out) <= 100
     fixed = spread_labels([50.0, 52.0, 30.0], 7, fixed=0)
     assert fixed[0] == 50.0 and fixed[1] - fixed[0] >= 7 - 1e-9
+
+
+def test_hero_running_metrics_end_on_table_1(built):
+    """The hero counts CAGR, Sharpe and max drawdown up month by month; the last values must be Table 1."""
+    base, _, data, _ = built
+    table = metrics_table(base, config.BENCH_6040)
+    for name in (config.HAA_NET, config.BENCH_6040, config.BENCH_SPY):
+        run = data["running"][name]
+        assert len(run["cagr"]) == data["n_months"] + 1
+        assert run["cagr"][-1] == pytest.approx(table.loc["CAGR", name], abs=1e-5)
+        assert run["sharpe"][-1] == pytest.approx(table.loc["Sharpe ratio", name], abs=1e-3)
+        assert run["mdd"][-1] == pytest.approx(table.loc["Max drawdown", name], abs=1e-5)
+        # no annualised figure before 12 months; drawdown never improves
+        assert all(v is None for v in run["cagr"][:12])
+        assert all(a >= b for a, b in zip(run["mdd"], run["mdd"][1:]))
