@@ -21,6 +21,7 @@ DISCLAIMER = "Educational backtest. Not investment advice."
 NOTEBOOK_URL = "https://github.com/olcsa2/haa-balanced-app/blob/main/HAA_simple.ipynb"
 REPO_URL = "https://github.com/olcsa2/haa-balanced-app"
 STYLE_FILE = Path(__file__).resolve().parent.parent / "assets" / "style.css"
+COVER_FILE = Path(__file__).resolve().parent.parent / "assets" / "cover.html"
 
 # Plain-English meaning of each measure, for tooltips and table columns
 TOOLTIPS = {
@@ -894,6 +895,24 @@ __PARTS__
             .replace("__ITEMS__", items)
             .replace("__OFFSET__", "600" if animate else "0"))
     st.iframe(page, height=height)
+
+
+# ---------- cover of the Backtest page ----------
+
+@st.cache_data(show_spinner=False)
+def _cover_page(modified):
+    """The cover HTML with the baseline data filled in (cached; it never changes)."""
+    from haa.cover import cover_json
+    page = COVER_FILE.read_text(encoding="utf-8")
+    return page.replace("__DATA__", cover_json(baseline_result(), load_prices(False)))
+
+
+def cover():
+    """Full-screen animated cover with the prospectus baseline. The page is the same on
+    every rerun, so Streamlit keeps the iframe and the animation does not restart; the
+    iframe itself plays the long intro only once per browser session."""
+    with st.container(key="cover"):
+        st.iframe(_cover_page(COVER_FILE.stat().st_mtime), height=760)
 
 
 # ---------- order ticket ----------

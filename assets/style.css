@@ -512,3 +512,40 @@ i.p { background: repeating-linear-gradient(135deg, rgba(242, 201, 76, 0.75) 0 4
 
 table.haa-table.text td { white-space: normal; text-align: left; min-width: 9rem; line-height: 1.45; vertical-align: top; }
 table.haa-table.text th { text-align: left; }
+
+/* ---------- animated cover (Backtest page) ---------- */
+
+/* The container is taller than the cover; the cover is sticky inside it, so it stays
+   pinned under the top bar while the page scrolls and the animation follows the scroll. */
+.st-key-cover {
+  --cover-h: clamp(600px, calc(100svh - 92px), 1100px);
+  margin-top: 0.9rem;
+  height: calc(var(--cover-h) * 1.9) !important;
+  flex: 0 0 auto !important;          /* Streamlit sets flex: 1 1 0%, which ignores the height */
+  justify-content: flex-start;
+}
+.st-key-cover > [data-testid="stElementContainer"] {
+  position: sticky;
+  top: 74px;
+  height: auto !important;
+}
+.st-key-cover iframe {
+  display: block;
+  width: 100%;
+  height: var(--cover-h) !important;
+  border: 1px solid var(--line);
+  border-radius: var(--r-hero);
+  background: var(--ink);
+  box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.8);
+}
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > .st-key-cover { animation: none !important; }
+@media (max-width: 640px) {
+  /* the top bar wraps to about 150 px on phones */
+  .st-key-cover { --cover-h: max(560px, calc(100svh - 162px)); }
+  .st-key-cover > [data-testid="stElementContainer"] { top: 154px; }
+  .st-key-cover iframe { border-radius: var(--r-panel); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-key-cover { height: auto !important; }
+  .st-key-cover > [data-testid="stElementContainer"] { position: static; }
+}

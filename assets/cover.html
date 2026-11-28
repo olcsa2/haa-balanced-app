@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<!--
+  Animated cover of the Backtest page. Display only: every number comes from
+  haa/cover.py (the prospectus baseline computed by the engine).
+  Timeline: boot log -> candles erupt -> HAA line draws -> title and KPIs.
+  Scrolling the page down breaks the chart apart and lets the gold line lead
+  into the backtest below. prefers-reduced-motion shows the final frame.
+-->
+<style>
+@font-face { font-family: "Fraunces"; src: url("/app/static/fonts/fraunces-latin-standard-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "Hanken Grotesk"; src: url("/app/static/fonts/hanken-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "JetBrains Mono"; src: url("/app/static/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+:root {
+  --ink: #0b0f14; --surface: #11161d; --line: #222c38; --line-strong: #2f3c4b;
+  --text: #edf1f4; --muted: #8d99a6; --dim: #5d6975;
+  --accent: #f2c94c; --cool: #8fb3d9; --warm: #c98f6b; --up: #4cc38a; --down: #ef6b6b; --shelter: #3fb6a8;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --display: "Fraunces", Georgia, serif;
+  --ease: cubic-bezier(0.2, 0.8, 0.1, 1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--text);
+             font-family: "Hanken Grotesk", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+         transform-origin: 50% 100%; will-change: transform; }
+.hud { position: absolute; inset: 0; pointer-events: none; }
+
+/* ---------- boot log ---------- */
+.boot { position: absolute; left: clamp(20px, 5vw, 72px); top: clamp(28px, 9vh, 96px);
+        font: 400 12.5px/1.9 var(--mono); color: var(--muted); }
+.boot .ln { opacity: 0; transform: translateX(-8px); transition: opacity 200ms, transform 300ms var(--ease); white-space: nowrap; }
+.boot .ln.on { opacity: 1; transform: none; }
+.boot .ln b { color: var(--text); font-weight: 500; }
+.boot .ln .ok { color: var(--up); }
+.boot .meter { margin-top: 14px; display: flex; align-items: center; gap: 14px; }
+.boot .track { width: min(300px, 50vw); height: 1px; background: var(--line-strong); position: relative; overflow: visible; }
+.boot .fill { position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--accent);
+              box-shadow: 0 0 12px rgba(242, 201, 76, 0.8); }
+.boot .pct { color: var(--accent); min-width: 4ch; }
+.boot.out { animation: glitch 420ms steps(6) forwards; }
+@keyframes glitch {
+  0%   { clip-path: inset(0 0 0 0); transform: none; opacity: 1; }
+  20%  { clip-path: inset(10% 0 55% 0); transform: translateX(-14px); }
+  40%  { clip-path: inset(60% 0 8% 0); transform: translateX(18px); }
+  60%  { clip-path: inset(30% 0 40% 0); transform: translateX(-6px); opacity: 0.6; }
+  80%  { clip-path: inset(48% 0 48% 0); transform: translateX(30px) scaleX(1.4); opacity: 0.4; }
+  100% { clip-path: inset(50% 0 50% 0); transform: translateX(0) scaleX(2); opacity: 0; }
+}
+
+/* ---------- title block ---------- */
+.copy { position: absolute; left: clamp(20px, 5vw, 72px); top: clamp(28px, 9vh, 96px);
+        max-width: min(680px, 90vw); will-change: transform, opacity, filter; }
+.over { font: 600 11px/1 "Hanken Grotesk", sans-serif; letter-spacing: 0.2em; text-transform: uppercase;
+        color: var(--muted); margin: 0 0 22px; display: flex; align-items: center; gap: 12px;
+        opacity: 0; transform: translateY(8px); transition: opacity 600ms, transform 800ms var(--ease); }
+.over i { display: inline-block; width: 34px; height: 1px; background: var(--accent);
+          box-shadow: 0 0 10px rgba(242, 201, 76, 0.9); transform: scaleX(0); transform-origin: left;
+          transition: transform 900ms var(--ease) 200ms; }
+.over b { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.in .over { opacity: 1; transform: none; }
+.in .over i { transform: scaleX(1); }
+h1 { font-family: var(--display); font-weight: 520; font-size: clamp(42px, 7vw, 104px); line-height: 0.94;
+     letter-spacing: -0.035em; margin: 0; }
+h1 .row { display: block; overflow: hidden; padding: 0.02em 0 0.1em; margin-bottom: -0.08em; }
+h1 .ch { display: inline-block; transform: translateY(112%) rotate(8deg) scale(0.9); opacity: 0; filter: blur(12px);
+         transition: transform 1000ms var(--ease), opacity 500ms linear, filter 800ms var(--ease); }
+h1 .sp { display: inline-block; width: 0.26em; }
+.in h1 .ch { transform: none; opacity: 1; filter: blur(0); }
+h1 em { font-style: italic; font-weight: 400; }
+h1 em .ch { color: transparent; background: linear-gradient(100deg, #c9a227 0%, #f2c94c 30%, #fff4c4 48%, #f2c94c 62%, #c9a227 100%);
+            background-size: 500% 100%; -webkit-background-clip: text; background-clip: text;
+            animation: shine 5.5s linear infinite; animation-delay: calc(var(--i) * 70ms);
+            text-shadow: none; }
+@keyframes shine { from { background-position: 100% 0; } to { background-position: -400% 0; } }
+.sub { color: var(--muted); font-size: clamp(14.5px, 1.25vw, 18px); line-height: 1.55; max-width: 46ch; margin: 22px 0 0;
+       opacity: 0; transform: translateY(10px); transition: opacity 900ms, transform 1000ms var(--ease); }
+.sub b { color: var(--text); font-weight: 600; }
+.in .sub { opacity: 1; transform: none; }
+
+/* ---------- KPIs ---------- */
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); gap: clamp(18px, 3vw, 44px); margin-top: 34px; }
+.kpi { opacity: 0; transform: translateY(14px); transition: opacity 600ms, transform 900ms var(--ease); }
+.kpis.in .kpi { opacity: 1; transform: none; }
+.kpi .k { font: 500 10.5px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.kpi .v { font: 480 clamp(26px, 3vw, 40px)/1.1 var(--display); color: var(--accent); margin-top: 10px; letter-spacing: -0.02em;
+          text-shadow: 0 0 28px rgba(242, 201, 76, 0.25); white-space: nowrap; }
+.kpi .bars { display: grid; gap: 3px; margin-top: 10px; width: clamp(110px, 12vw, 160px); }
+.kpi .bars i { display: block; height: 3px; border-radius: 2px; background: var(--c); width: 0;
+               transition: width 1100ms var(--ease); transition-delay: var(--d); }
+.kpis.in .kpi .bars i { width: var(--w); }
+.kpi .vs { font-size: 11.5px; color: var(--muted); margin-top: 9px; white-space: nowrap; }
+.kpi .vs span { color: var(--text); }
+
+/* ---------- corner, legend, cue, tape ---------- */
+.corner { position: absolute; top: 22px; right: 26px; text-align: right; font: 500 10.5px/1.7 var(--mono);
+          letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); opacity: 0; transition: opacity 1200ms; }
+.corner b { color: var(--muted); font-weight: 500; }
+.ready .corner { opacity: 1; }
+.legend { position: absolute; left: clamp(20px, 5vw, 72px); bottom: 54px; display: flex; gap: 18px; flex-wrap: wrap;
+          font: 500 10.5px/1 var(--mono); color: var(--muted); letter-spacing: 0.04em; opacity: 0; transition: opacity 1200ms; }
+.ready .legend { opacity: 1; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend .ln { width: 18px; height: 2px; border-radius: 2px; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.legend .cd { width: 5px; height: 11px; border-radius: 1px; background: linear-gradient(var(--up) 50%, var(--down) 50%); opacity: 0.8; }
+.cue { position: absolute; left: 50%; bottom: 50px; transform: translateX(-50%); pointer-events: auto; cursor: pointer;
+       background: none; border: 0; color: var(--muted); font: 600 10.5px/1 "Hanken Grotesk", sans-serif;
+       letter-spacing: 0.22em; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; gap: 12px;
+       opacity: 0; transition: opacity 900ms, color 200ms; padding: 8px 12px; white-space: nowrap; }
+.cue:hover, .cue:focus-visible { color: var(--accent); outline: none; }
+.ready .cue { opacity: 1; }
+.cue .rail { width: 1px; height: 44px; background: linear-gradient(var(--line-strong), transparent); position: relative; overflow: hidden; }
+.cue .rail::after { content: ""; position: absolute; left: -1px; top: -12px; width: 3px; height: 12px; border-radius: 2px;
+                    background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: drop 1.8s var(--ease) infinite; }
+@keyframes drop { to { transform: translateY(60px); } }
+.tape { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; border-top: 1px solid var(--line);
+        background: rgba(11, 15, 20, 0.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        overflow: hidden; display: flex; align-items: center; transform: translateY(100%); transition: transform 900ms var(--ease); }
+.ready .tape { transform: none; }
+.tape .trk { display: flex; width: max-content; animation: tape 46s linear infinite; }
+.tape .it { display: inline-flex; align-items: baseline; gap: 8px; padding: 0 22px; font: 500 12px/1 var(--mono);
+            color: var(--muted); border-right: 1px solid var(--line); white-space: nowrap; }
+.tape .it b { color: var(--text); font-weight: 600; }
+.tape .up { color: var(--up); } .tape .dn { color: var(--down); } .tape .fl { color: var(--muted); }
+.tape .w { color: var(--accent); }
+.tape .lead { color: var(--dim); letter-spacing: 0.12em; text-transform: uppercase; font-size: 10.5px; }
+@keyframes tape { to { transform: translateX(-50%); } }
+
+/* ---------- outro (end of the pinned scroll) ---------- */
+.outro { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; opacity: 0;
+         pointer-events: none; will-change: opacity, transform, filter; padding: 0 20px; }
+.outro .k { font: 500 11px/1 var(--mono); letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+.outro .k b { color: var(--accent); font-weight: 500; }
+.outro .big { font: 500 clamp(30px, 4.6vw, 64px)/1.02 var(--display); letter-spacing: -0.03em; margin: 0;
+              text-shadow: 0 0 40px rgba(11, 15, 20, 0.9); }
+.outro .big em { color: var(--accent); font-style: normal; display: inline-block; animation: bob 1.6s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(8px); } }
+
+/* ---------- crosshair readout ---------- */
+.readout { position: absolute; min-width: 190px; padding: 10px 12px; border-radius: 10px; background: rgba(17, 22, 29, 0.94);
+           border: 1px solid var(--line-strong); font-size: 12px; line-height: 1.5; opacity: 0; transition: opacity 160ms;
+           box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); }
+.readout.on { opacity: 1; }
+.readout .m { font: 500 11px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 7px;
+              display: flex; justify-content: space-between; gap: 12px; }
+.readout .row { display: grid; grid-template-columns: 10px 1fr auto auto; gap: 8px; align-items: center; }
+.readout .sw { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.readout .r { color: var(--muted); font-size: 11px; text-align: right; min-width: 6ch; }
+.readout .st { font-size: 11px; }
+
+@media (max-width: 700px) {
+  .copy, .boot { top: 22px; left: 18px; }
+  .over { margin-bottom: 14px; font-size: 10px; }
+  .sub { margin-top: 14px; font-size: 14px; }
+  .kpis { margin-top: 20px; gap: 16px; }
+  .kpi .v { font-size: 24px; margin-top: 6px; }
+  .kpi .k { font-size: 9.5px; }
+  .kpi .bars { width: 78px; }
+  .kpi .vs { display: none; }
+  .corner, .legend { display: none; }
+  .cue { bottom: 44px; }
+  .readout { min-width: 168px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tape .trk, .cue .rail::after, h1 em .ch { animation: none; }
+  * { transition-duration: 0ms !important; transition-delay: 0ms !important; }
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" aria-hidden="true"></canvas>
+  <div class="hud" id="hud">
+    <div class="boot" id="boot" aria-hidden="true"></div>
+    <div class="copy" id="copy">
+      <p class="over"><i></i><span>Investor prospectus · <b>HAA-Balanced</b></span></p>
+      <h1 id="title" aria-label="Hybrid Asset Allocation"><span class="row" data-text="Hybrid Asset"></span><span class="row"><em data-text="Allocation."></em></span></h1>
+      <p class="sub" id="sub"></p>
+      <div class="kpis" id="kpis"></div>
+    </div>
+    <div class="corner" id="corner"></div>
+    <div class="legend">
+      <span><i class="cd"></i>SPY monthly candles</span>
+      <span><i class="ln" style="--c:#f2c94c"></i>HAA (net)</span>
+      <span><i class="ln" style="--c:#8fb3d9"></i>60/40</span>
+      <span><i class="ln" style="--c:#3fb6a8"></i>In shelter (canary)</span>
+    </div>
+    <div class="readout" id="readout" role="status" aria-live="off"></div>
+    <div class="outro" id="outro" aria-hidden="true">
+      <p class="k" id="outroK"></p>
+      <p class="big">The rule, month by month <em>&darr;</em></p>
+    </div>
+    <button class="cue" id="cue" type="button">Scroll to the backtest<span class="rail"></span></button>
+    <div class="tape" id="tape" aria-label="Momentum and weights of the latest signal"><div class="trk" id="trk"></div></div>
+  </div>
+</div>
+<script>
+(function () {
+"use strict";
+const D = __DATA__;
+const N = D.months.length;
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const COL = { accent: "#f2c94c", cool: "#8fb3d9", warm: "#c98f6b", up: "#4cc38a", down: "#ef6b6b",
+              shelter: "#3fb6a8", line: "#222c38", strong: "#2f3c4b", muted: "#8d99a6", dim: "#5d6975", ink: "#0b0f14" };
+
+// ---------- helpers ----------
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeBack = t => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rand = rng(2023);
+const minus = s => String(s).replace("-", "−");
+const monthLabel = m => MONTHS[parseInt(m.slice(5), 10) - 1] + " " + m.slice(0, 4);
+const fmtNum = (v, d) => minus((Math.abs(v) < 0.005 ? 0 : v).toFixed(d));
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+
+// ---------- timing: full intro the first time in a session, a fast one afterwards ----------
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let played = false;
+try { played = sessionStorage.getItem("haa-cover-played") === "1"; sessionStorage.setItem("haa-cover-played", "1"); } catch (e) {}
+const SPEED = played ? 2.6 : 1;               // timeline units per millisecond
+const BOOT_END = played ? 0 : 1700;
+const CANDLE_START = played ? 0 : 1250;
+const CANDLE_SPREAD = 1700;
+const CANDLE_RISE = 700;
+const LINE_START = CANDLE_START + 800;
+const LINE_DUR = 2800;
+const TITLE_START = played ? 200 : BOOT_END + 150;
+const KPI_START = TITLE_START + 1100;
+const READY_AT = LINE_START + LINE_DUR + 200;
+const t0 = performance.now();
+const timeline = () => reduce ? 1e9 : (performance.now() - t0) * SPEED;
+
+// ---------- DOM: boot log, title, sub, KPIs, tape, corner ----------
+const boot = document.getElementById("boot");
+const bootLines = [
+  [0,    `› reading <b>prices_baseline.parquet</b>`],
+  [260,  `› <b data-count="${D.n_closes}">0</b> daily closes × <b>${D.n_tickers}</b> ETFs · total-return prices`],
+  [560,  `› momentum = mean of <b>1, 3, 6, 12</b>-month returns`],
+  [820,  `› canary <b>TIP</b> · shelter <b>BIL / IEF</b> · top <b>4</b> of 8`],
+  [1080, `› <b>${D.n_months}</b> monthly decisions · <b>10 bp</b> per dollar traded <span class="ok">ok</span>`],
+];
+if (!played && !reduce) {
+  boot.innerHTML = bootLines.map(([t, h]) => `<div class="ln" data-t="${t}">${h}</div>`).join("") +
+    `<div class="meter"><div class="track"><div class="fill" id="fill"></div></div><span class="pct" id="pct">0%</span></div>`;
+} else { boot.style.display = "none"; }
+const bootEls = [...boot.querySelectorAll(".ln")];
+const countEl = boot.querySelector("[data-count]");
+const fillEl = document.getElementById("fill"), pctEl = document.getElementById("pct");
+
+let charIndex = 0;
+for (const node of document.querySelectorAll("#title [data-text]")) {
+  const text = node.dataset.text; let html = "";
+  for (const ch of text) {
+    if (ch === " ") { html += `<span class="sp"></span>`; continue; }
+    const delay = (TITLE_START + charIndex * 34) / SPEED;
+    html += `<span class="ch" aria-hidden="true" style="--i:${charIndex};transition-delay:${reduce ? 0 : delay}ms">${ch}</span>`;
+    charIndex++;
+  }
+  node.innerHTML = html;
+}
+document.getElementById("sub").innerHTML =
+  `Eight risk assets, two shelters and one canary that decides when to hide. ` +
+  `Rebuilt every month since <b>${D.period.split(" – ")[0]}</b>, net of costs.`;
+document.querySelector(".over").style.transitionDelay = (reduce ? 0 : TITLE_START / SPEED) + "ms";
+document.getElementById("sub").style.transitionDelay = (reduce ? 0 : (TITLE_START + 650) / SPEED) + "ms";
+
+const kpiBox = document.getElementById("kpis");
+const kpiFinal = [];
+D.kpis.forEach((k, i) => {
+  const dec = 2;
+  const final = minus(k.haa.toFixed(dec)) + k.suffix;
+  kpiFinal.push(final);
+  const vals = [k.haa, k.b6040, k.spy].map(Math.abs);
+  const top = Math.max(...vals) || 1;
+  const bars = [[k.haa, COL.accent], [k.b6040, COL.cool], [k.spy, COL.warm]].map(([v, c], j) =>
+    `<i style="--c:${c};--w:${(Math.abs(v) / top * 100).toFixed(1)}%;--d:${reduce ? 0 : (KPI_START + i * 160 + j * 90) / SPEED}ms"></i>`).join("");
+  kpiBox.insertAdjacentHTML("beforeend",
+    `<div class="kpi" style="transition-delay:${reduce ? 0 : (KPI_START + i * 160) / SPEED}ms">` +
+    `<div class="k">${k.label}</div><div class="v" data-i="${i}">${reduce ? final : "&nbsp;"}</div>` +
+    `<div class="bars" aria-hidden="true">${bars}</div>` +
+    `<div class="vs">60/40 <span>${minus(k.b6040.toFixed(dec))}${k.suffix}</span> · SPY <span>${minus(k.spy.toFixed(dec))}${k.suffix}</span></div></div>`);
+});
+const kpiEls = [...kpiBox.querySelectorAll(".v")];
+
+document.getElementById("outroK").innerHTML =
+  `<b>${D.n_months}</b> monthly decisions · in shelter <b>${D.defensive_share}%</b> of the time · ${D.period}`;
+const outro = document.getElementById("outro");
+document.getElementById("corner").innerHTML =
+  `Prospectus baseline · <b>frozen snapshot</b><br>${D.period} · ${D.n_months} months`;
+
+const tapeItems = [`<span class="it lead">Signal ${D.signal} · momentum · weight</span>`].concat(D.tape.map(x => {
+  const cls = Math.abs(x.m) < 0.005 ? "fl" : (x.m > 0 ? "up" : "dn");
+  const arrow = cls === "fl" ? "•" : (x.m > 0 ? "▲" : "▼");
+  const sign = x.m > 0.004 ? "+" : "";
+  return `<span class="it"><b>${x.t}</b><span class="${cls}">${arrow} ${sign}${fmtNum(x.m, 2)}%</span>` +
+         `${x.w ? `<span class="w">${x.w}%</span>` : ""}</span>`;
+})).join("");
+document.getElementById("trk").innerHTML = tapeItems + tapeItems;
+
+// ---------- canvas, layout and scales ----------
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const copyEl = document.getElementById("copy"), hud = document.getElementById("hud");
+const readout = document.getElementById("readout"), cue = document.getElementById("cue");
+let W = 0, H = 0, dpr = 1, narrow = false;
+let x0, x1, yTop, yBot, step, lo, hi, group;
+let candles = [], P = [], P2 = [];
+const allValues = D.haa.concat(D.b6040, D.spy.map(c => c[1]), D.spy.map(c => c[2]), [1]);
+lo = Math.min(...allValues) * 0.93; hi = Math.max(...allValues) * 1.07;
+const yOf = v => yBot - (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) * (yBot - yTop);
+const xOf = i => x0 + (i + 0.5) * step;      // centre of month i
+
+function layout() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  narrow = W < 700;
+  x0 = narrow ? 14 : Math.max(24, W * 0.035);
+  x1 = W - (narrow ? 40 : 64);
+  // the chart rises from bottom-left to top-right, so its low early years sit below the title
+  yTop = narrow ? Math.max(H * 0.5, copyBottom() + 30) : H * 0.3;
+  yBot = H - (narrow ? 84 : 92);
+  step = (x1 - x0) / N;
+  // one candle per month, or per quarter when the months get too thin to see
+  group = step < 2.6 ? 3 : 1;
+  candles = [];
+  for (let a = 0; a < N; a += group) {
+    const b = Math.min(N - 1, a + group - 1);
+    let h = -Infinity, l = Infinity;
+    for (let i = a; i <= b; i++) { h = Math.max(h, D.spy[i][1]); l = Math.min(l, D.spy[i][2]); }
+    const r = rand;
+    candles.push({ a, b, o: D.spy[a][0], h, l, c: D.spy[b][3], x: x0 + ((a + b + 1) / 2) * step,
+                   w: Math.max(1.2, step * group * 0.62), landed: false,
+                   vx: (r() - 0.5) * 2, vy: -(0.4 + r() * 1.1), vr: (r() - 0.5) * 3, dl: r() * 0.25 });
+  }
+  P = [[x0, yOf(1)]]; P2 = [[x0, yOf(1)]];
+  for (let i = 0; i < N; i++) { P.push([xOf(i), yOf(D.haa[i])]); P2.push([xOf(i), yOf(D.b6040[i])]); }
+  makeGrain();
+  makeDust();
+}
+function copyBottom() { const r = copyEl.getBoundingClientRect(); return r.bottom; }
+
+// film grain, drawn as a shifting pattern
+let grain = null;
+function makeGrain() {
+  const g = document.createElement("canvas"); g.width = g.height = 140;
+  const gx = g.getContext("2d"), img = gx.createImageData(140, 140);
+  for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+  gx.putImageData(img, 0, 0); grain = ctx.createPattern(g, "repeat");
+}
+let dust = [];
+function makeDust() {
+  dust = [];
+  const count = narrow ? 36 : 70;
+  for (let i = 0; i < count; i++) dust.push({ x: Math.random() * W, y: Math.random() * H, r: 0.5 + Math.random() * 1.2,
+    vx: (Math.random() - 0.5) * 0.08, vy: -0.03 - Math.random() * 0.1, a: 0.08 + Math.random() * 0.22,
+    c: Math.random() < 0.6 ? COL.accent : COL.cool });
+}
+
+// ---------- particles and rings ----------
+const sparks = [], rings = [], notes = [];
+function spark(x, y, color, n, speed, life) {
+  for (let i = 0; i < n; i++) {
+    const ang = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random());
+    sparks.push({ x, y, vx: Math.cos(ang) * s, vy: Math.sin(ang) * s - speed * 0.4, life, age: 0, c: color, r: 0.6 + Math.random() * 1.4 });
+  }
+}
+
+// ---------- scroll position of this cover inside the Streamlit page ----------
+let top0 = null, ioRatio = 1, ioAbove = false;
+try {
+  new IntersectionObserver(es => { for (const e of es) { ioRatio = e.intersectionRatio; ioAbove = e.boundingClientRect.top < 0; } },
+    { threshold: Array.from({ length: 51 }, (_, i) => i / 50) }).observe(document.getElementById("stage"));
+} catch (e) {}
+function host() {
+  try {
+    const fe = window.frameElement; if (!fe) return null;
+    return { fe, box: fe.closest(".st-key-cover") || fe };
+  } catch (e) { return null; }
+}
+function scrollProgress() {
+  // The Streamlit container is taller than the iframe and the iframe is sticky inside it,
+  // so the cover stays pinned while the page scrolls through the container: p runs 0 -> 1.
+  const h = host();
+  if (h) {
+    const box = h.box.getBoundingClientRect(), fr = h.fe.getBoundingClientRect();
+    if (top0 === null) top0 = clamp(box.top, 0, 200);
+    const travel = Math.max(box.height - fr.height, fr.height * 0.6);
+    return { p: clamp((top0 - box.top) / travel, 0, 1), visible: fr.bottom > 0 };
+  }
+  return { p: ioAbove ? clamp(1 - ioRatio, 0, 1) : 0, visible: ioRatio > 0 };
+}
+cue.addEventListener("click", () => {
+  try {
+    const h = host(), fe = h.fe, doc = window.parent.document;
+    const bar = doc.querySelector(".haa-topbar");
+    const offset = h.box.getBoundingClientRect().bottom - (bar ? bar.getBoundingClientRect().height : 0) - 8;
+    let el = fe.parentElement;
+    while (el && el !== doc.body) {
+      const s = window.parent.getComputedStyle(el);
+      if (/(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight) { el.scrollBy({ top: offset, behavior: "smooth" }); return; }
+      el = el.parentElement;
+    }
+    window.parent.scrollBy({ top: offset, behavior: "smooth" });
+  } catch (e) {}
+});
+
+// ---------- pointer: parallax and crosshair ----------
+let mx = 0, my = 0, smx = 0, smy = 0, hoverI = -1, px = 0, py = 0;
+window.addEventListener("pointermove", e => {
+  mx = e.clientX / W - 0.5; my = e.clientY / H - 0.5; px = e.clientX; py = e.clientY;
+  const i = Math.floor((e.clientX - x0) / step);
+  hoverI = (e.clientY > yTop - 20 && e.clientY < yBot + 10 && i >= 0 && i < N) ? i : -1;
+});
+window.addEventListener("pointerleave", () => { hoverI = -1; mx = my = 0; });
+
+// ---------- drawing ----------
+function drawFloor(T, ps) {
+  // a perspective floor that keeps moving towards the viewer, like time passing
+  const hz = lerp(H * 0.46, H * 0.12, ps) + smy * 12;
+  const vx = W / 2 + smx * 60;
+  const reveal = reduce ? 1 : clamp(T / 900, 0, 1);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, hz, W, H - hz); ctx.clip();
+  const fade = ctx.createLinearGradient(0, hz, 0, H);
+  fade.addColorStop(0, "rgba(47,60,75,0)"); fade.addColorStop(1, `rgba(47,60,75,${0.5 * reveal})`);
+  ctx.strokeStyle = fade; ctx.lineWidth = 1;
+  const spokes = narrow ? 14 : 26;
+  ctx.beginPath();
+  for (let i = -spokes; i <= spokes; i++) { ctx.moveTo(vx, hz); ctx.lineTo(vx + i * (W / spokes) * 2.2, H + 40); }
+  const speed = (reduce ? 0 : performance.now() / 1000) * (0.12 + ps * 1.4);
+  for (let k = 0; k < 16; k++) {
+    const z = ((k + speed) % 16) / 16;            // 0 at horizon, 1 at the viewer
+    const y = hz + (H - hz) * Math.pow(z, 2.4);
+    ctx.moveTo(0, y); ctx.lineTo(W, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawAxis(T, ps) {
+  const a = reduce ? 1 : clamp((T - 300) / 900, 0, 1) * (1 - ps);
+  if (a <= 0) return;
+  const scanY = BOOT_END && T < BOOT_END ? lerp(yTop - 30, yBot, easeInOut(T / BOOT_END)) : Infinity;
+  ctx.save();
+  ctx.font = `500 10px "JetBrains Mono", monospace`; ctx.textBaseline = "middle";
+  for (const v of [0.5, 1, 2, 4, 8]) {
+    if (v < lo || v > hi) continue;
+    const y = yOf(v);
+    if (y > scanY) continue;
+    ctx.strokeStyle = rgba("#2f3c4b", (v === 1 ? 0.75 : 0.38) * a);
+    ctx.setLineDash(v === 1 ? [] : [2, 5]);
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    ctx.fillStyle = rgba(COL.dim, a); ctx.fillText("×" + v, x1 + 9, y);
+  }
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function drawScan(T) {
+  if (!BOOT_END || reduce || T > BOOT_END + 200) return;
+  const u = clamp(T / BOOT_END, 0, 1), y = lerp(yTop - 30, yBot, easeInOut(u));
+  const a = T > BOOT_END ? 1 - (T - BOOT_END) / 200 : 1;
+  const g = ctx.createLinearGradient(0, y - 60, 0, y);
+  g.addColorStop(0, "rgba(242,201,76,0)"); g.addColorStop(1, `rgba(242,201,76,${0.14 * a})`);
+  ctx.fillStyle = g; ctx.fillRect(0, y - 60, W, 60);
+  ctx.fillStyle = `rgba(255,236,170,${0.9 * a})`; ctx.fillRect(0, y, W, 1);
+}
+
+function crisisPass(c) { return CANDLE_START + (c.a / (N - 1)) * CANDLE_SPREAD; }
+function drawCrises(T, ps) {
+  ctx.save();
+  ctx.font = `600 10px "JetBrains Mono", monospace`; ctx.textBaseline = "top";
+  D.crises.forEach((c, row) => {
+    const tp = crisisPass(c);
+    if (T < tp) return;
+    const since = T - tp;
+    const flash = reduce ? 0 : 0.34 * Math.exp(-since / 420);
+    const xa = x0 + c.a * step, xb = x0 + (c.b + 1) * step;
+    const a = (0.07 + flash) * (1 - ps);
+    const g = ctx.createLinearGradient(0, yTop, 0, yBot);
+    g.addColorStop(0, rgba(COL.down, a * 0.5)); g.addColorStop(1, rgba(COL.down, a));
+    ctx.fillStyle = g; ctx.fillRect(xa, yTop, Math.max(2, xb - xa), yBot - yTop);
+    ctx.fillStyle = rgba(COL.down, 0.9 * (1 - ps)); ctx.fillRect(xa, yTop, Math.max(2, xb - xa), 1.5);
+    const shown = reduce ? c.label.length : Math.floor(since / 38);
+    const label = c.label.slice(0, shown) + (shown < c.label.length && Math.floor(T / 120) % 2 ? "▌" : "");
+    ctx.fillStyle = rgba("#f3a3a3", 0.95 * (1 - ps));
+    // labels sit just under the chart, clear of the title; on narrow screens they alternate rows
+    ctx.fillText(label, xa, yBot + 7 + (narrow ? (row % 2) * 13 : 0));
+  });
+  ctx.restore();
+}
+
+function shake(T) {
+  if (reduce) return [0, 0];
+  let amp = 0;
+  D.crises.forEach((c, k) => { const s = T - crisisPass(c); if (s > 0 && s < 600) amp += (k === 0 ? 5 : 3) * Math.exp(-s / 160); });
+  return [(Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp];
+}
+
+function drawCandles(T, ps, dim) {
+  const m = candles.length, cx = P[N][0], cy = P[N][1];
+  for (let j = 0; j < m; j++) {
+    const c = candles[j];
+    const tj = CANDLE_START + (j / Math.max(1, m - 1)) * CANDLE_SPREAD;
+    const u = reduce ? 1 : clamp((T - tj) / CANDLE_RISE, 0, 1);
+    if (u <= 0) continue;
+    const rise = easeBack(u);
+    const up = c.c >= c.o, color = up ? COL.up : COL.down;
+    const yo = yOf(c.o), yc = yOf(c.c), yh = yOf(c.h), yl = yOf(c.l);
+    let dx = 0, dy = (1 - rise) * (yBot - Math.min(yo, yc) + 60), rot = 0, alpha = Math.min(1, u * 2.5) * dim;
+    if (!c.landed && u > 0.55) { c.landed = true; if (!reduce) spark(c.x, Math.min(yo, yc), color, group > 1 ? 2 : 1, 1.4, 520); }
+    if (ps > 0) {
+      // scroll: the candles break away from the line's end and drift off
+      const q = clamp((ps - c.dl * 0.6) / (1 - c.dl * 0.6), 0, 1), e = q * q;
+      const awayX = c.x - cx, awayY = (yo + yc) / 2 - cy;
+      dx = awayX * e * 0.9 + c.vx * e * W * 0.12;
+      dy += awayY * e * 0.6 + c.vy * e * H * 0.55;
+      rot = c.vr * e;
+      alpha *= 1 - clamp(q * 1.25, 0, 1);
+      if (alpha <= 0.01) continue;
+    }
+    const top = Math.min(yo, yc), hgt = Math.max(1, Math.abs(yc - yo));
+    const wick = clamp((u - 0.35) / 0.65, 0, 1);
+    ctx.save();
+    ctx.translate(c.x + dx, top + hgt / 2 + dy); ctx.rotate(rot);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = rgba(color, 0.55);
+    ctx.fillRect(-0.5, (yh - top - hgt / 2) * wick, 1, ((yl - yh)) * wick);
+    ctx.fillStyle = rgba(color, up ? 0.5 : 0.62);
+    ctx.fillRect(-c.w / 2, -hgt / 2, c.w, hgt);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function frontBeam(T) {
+  if (reduce || T < CANDLE_START || T > CANDLE_START + CANDLE_SPREAD + CANDLE_RISE) return;
+  const u = clamp((T - CANDLE_START) / CANDLE_SPREAD, 0, 1), x = lerp(x0, x1, u);
+  const a = T > CANDLE_START + CANDLE_SPREAD ? 1 - (T - CANDLE_START - CANDLE_SPREAD) / CANDLE_RISE : 1;
+  const g = ctx.createLinearGradient(x - 80, 0, x + 6, 0);
+  g.addColorStop(0, "rgba(242,201,76,0)"); g.addColorStop(1, `rgba(242,201,76,${0.12 * a})`);
+  ctx.fillStyle = g; ctx.fillRect(x - 80, yTop - 20, 86, yBot - yTop + 20);
+  ctx.fillStyle = `rgba(255,236,170,${0.5 * a})`; ctx.fillRect(x, yTop - 20, 1, yBot - yTop + 20);
+}
+
+function pathUpTo(points, k, filter) {
+  // polyline through points[0..k] (k may be fractional); filter(i) picks the segments drawn
+  ctx.beginPath();
+  const whole = Math.floor(k);
+  let pen = false;
+  for (let i = 1; i <= Math.min(whole + 1, points.length - 1); i++) {
+    const keep = filter ? filter(i - 1) : true;
+    const a = points[i - 1];
+    let b = points[i];
+    if (i === whole + 1) { const f = k - whole; if (f <= 0) break; b = [lerp(a[0], b[0], f), lerp(a[1], b[1], f)]; }
+    if (!keep) { pen = false; continue; }
+    if (!pen) { ctx.moveTo(a[0], a[1]); pen = true; }
+    ctx.lineTo(b[0], b[1]);
+  }
+}
+function headAt(points, k) {
+  const i = Math.min(points.length - 2, Math.floor(k)), f = clamp(k - i, 0, 1);
+  return [lerp(points[i][0], points[i + 1][0], f), lerp(points[i][1], points[i + 1][1], f)];
+}
+
+const fired = new Set(D.fired);
+let firstNote = true;
+const firedSeen = new Set();
+
+function drawLines(T, ps) {
+  const L = reduce ? 1 : easeInOut(clamp((T - LINE_START) / LINE_DUR, 0, 1));
+  const L2 = reduce ? 1 : easeInOut(clamp((T - LINE_START - 180) / LINE_DUR, 0, 1));
+  if (L <= 0) return null;
+  const k = L * N, k2 = L2 * N;
+  const end = P[N];
+  ctx.save();
+  // zoom towards the end of the line as the page scrolls
+  const z = 1 + ps * ps * 2.2;
+  ctx.translate(end[0], end[1]); ctx.scale(z, z); ctx.translate(-end[0], -end[1]);
+  // 60/40
+  if (L2 > 0) {
+    pathUpTo(P2, k2); ctx.strokeStyle = rgba(COL.cool, 0.75 * (1 - ps * 0.7)); ctx.lineWidth = 1.5 / z; ctx.lineJoin = "round"; ctx.stroke();
+  }
+  // HAA: gold when invested, teal while the canary keeps it in shelter
+  const groups = [[i => D.state[i] !== "d", COL.accent], [i => D.state[i] === "d", COL.shelter]];
+  ctx.globalCompositeOperation = "lighter";
+  for (const [filter, color] of groups) {
+    for (const [width, alpha] of [[12, 0.05], [6, 0.12], [3, 0.28]]) {
+      pathUpTo(P, k, filter); ctx.strokeStyle = rgba(color, alpha); ctx.lineWidth = width / z; ctx.lineCap = "round"; ctx.stroke();
+    }
+  }
+  ctx.globalCompositeOperation = "source-over";
+  for (const [filter, color] of groups) {
+    pathUpTo(P, k, filter); ctx.strokeStyle = color; ctx.lineWidth = 2 / z; ctx.stroke();
+  }
+  ctx.restore();
+  const head = headAt(P, k);
+  const map = pt => [end[0] + (pt[0] - end[0]) * z, end[1] + (pt[1] - end[1]) * z];
+  // canary rings when the head passes a month where the canary sent everything to shelter
+  for (const f of fired) {
+    if (!firedSeen.has(f) && k >= f + 1) {
+      firedSeen.add(f);
+      if (!reduce) { rings.push({ i: f, age: 0, life: 1100 }); spark(P[f + 1][0], P[f + 1][1], COL.shelter, 8, 1.8, 700); }
+      if (firstNote && !reduce && f > 4) { firstNote = false; notes.push({ i: f, age: 0, life: 2600, text: "TIP ≤ 0 · canary sends HAA to shelter" }); }
+    }
+  }
+  return { L, k, head: map(head), z, map };
+}
+
+function drawHead(info, T, ps) {
+  if (!info) return;
+  const [hx, hy] = info.head;
+  const pulse = info.L >= 1 ? 0.5 + 0.5 * Math.sin(performance.now() / 420) : 1;
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, 26 + 10 * pulse);
+  g.addColorStop(0, "rgba(255,240,190,0.9)"); g.addColorStop(0.25, "rgba(242,201,76,0.45)"); g.addColorStop(1, "rgba(242,201,76,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, 36, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = "#fff6d6"; ctx.beginPath(); ctx.arc(hx, hy, 2.6, 0, Math.PI * 2); ctx.fill();
+  if (info.L < 1 && !reduce) {
+    const st = D.state[Math.min(N - 1, Math.floor(info.k))];
+    spark(hx, hy, st === "d" ? COL.shelter : COL.accent, 2, 0.6, 650);
+  }
+  // the gold thread that leads into the backtest below
+  if (ps > 0.02) {
+    const len = (H - hy + 40) * easeOut(clamp(ps * 1.5, 0, 1));
+    const tg = ctx.createLinearGradient(0, hy, 0, hy + len);
+    tg.addColorStop(0, "rgba(242,201,76,0.95)"); tg.addColorStop(1, "rgba(242,201,76,0.15)");
+    ctx.fillStyle = tg; ctx.fillRect(hx - 1, hy, 2, len);
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = "rgba(242,201,76,0.12)"; ctx.fillRect(hx - 6, hy, 12, len); ctx.restore();
+  }
+}
+
+function drawEndLabels(T, ps, info) {
+  if (!info || info.L < 1) return;
+  const a = (reduce ? 1 : clamp((T - (LINE_START + LINE_DUR)) / 600, 0, 1)) * (1 - clamp(ps * 2.2, 0, 1));
+  if (a <= 0) return;
+  const [hx, hy] = info.head;
+  const spyClose = D.spy[N - 1][3];
+  const sx = xOf(N - 1), sy = yOf(spyClose);
+  ctx.save(); ctx.globalAlpha = a; ctx.textBaseline = "middle";
+  // value pills: growth of 1 at the end of the sample
+  const pill = (text, sub, color, right, cy, size) => {
+    ctx.font = `480 ${size}px Fraunces, Georgia, serif`;
+    const w1 = ctx.measureText(text).width;
+    ctx.font = `500 9.5px "JetBrains Mono", monospace`;
+    const w2 = ctx.measureText(sub).width, w = w1 + w2 + 30, h = size + 14, left = right - w;
+    ctx.fillStyle = "rgba(11,15,20,0.86)"; ctx.strokeStyle = rgba(color, 0.55); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(left, cy - h / 2, w, h, h / 2) : ctx.rect(left, cy - h / 2, w, h); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = color; ctx.font = `480 ${size}px Fraunces, Georgia, serif`; ctx.textAlign = "left";
+    ctx.fillText(text, left + 12, cy + 1);
+    ctx.fillStyle = COL.muted; ctx.font = `500 9.5px "JetBrains Mono", monospace`;
+    ctx.fillText(sub, left + 18 + w1, cy + 1);
+  };
+  pill("×" + D.haa[N - 1].toFixed(2), "HAA (NET)", COL.accent, hx - 18, hy + (narrow ? 26 : 32), narrow ? 15 : 19);
+  pill("×" + spyClose.toFixed(2), "SPY", COL.warm, sx - 12, sy - (narrow ? 20 : 24), narrow ? 13 : 15);
+  ctx.restore();
+}
+
+function drawParticles(dt) {
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i]; s.age += dt;
+    if (s.age > s.life) { sparks.splice(i, 1); continue; }
+    s.x += s.vx * dt / 16; s.y += s.vy * dt / 16; s.vy += 0.035 * dt / 16; s.vx *= 0.985;
+    const a = 1 - s.age / s.life;
+    ctx.fillStyle = rgba(s.c, a * 0.9); ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (0.6 + a * 0.6), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawRings(dt, info) {
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i]; r.age += dt;
+    if (r.age > r.life) { rings.splice(i, 1); continue; }
+    const u = r.age / r.life, pt = info ? info.map(P[r.i + 1]) : P[r.i + 1];
+    ctx.strokeStyle = rgba(COL.shelter, (1 - u) * 0.75); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(pt[0], pt[1], 3 + easeOut(u) * (narrow ? 14 : 22), 0, Math.PI * 2); ctx.stroke();
+  }
+  for (let i = notes.length - 1; i >= 0; i--) {
+    const n = notes[i]; n.age += dt;
+    if (n.age > n.life) { notes.splice(i, 1); continue; }
+    const u = n.age / n.life, a = u < 0.15 ? u / 0.15 : (u > 0.75 ? (1 - u) / 0.25 : 1);
+    const pt = info ? info.map(P[n.i + 1]) : P[n.i + 1];
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.strokeStyle = rgba(COL.shelter, 0.7); ctx.beginPath(); ctx.moveTo(pt[0], pt[1] - 8); ctx.lineTo(pt[0], pt[1] - 45); ctx.stroke();
+    ctx.font = `600 10.5px "JetBrains Mono", monospace`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    const tw = ctx.measureText(n.text).width, tx = clamp(pt[0] - 10, 8, W - tw - 24), ty = pt[1] - 56;
+    ctx.fillStyle = "rgba(11,15,20,0.88)"; ctx.strokeStyle = rgba(COL.shelter, 0.6);
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx, ty - 11, tw + 16, 22, 6) : ctx.rect(tx, ty - 11, tw + 16, 22); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = COL.shelter; ctx.fillText(n.text, tx + 8, ty + 0.5);
+    ctx.restore();
+  }
+}
+
+function drawDust(dt, ps) {
+  for (const d of dust) {
+    if (!reduce) { d.x += d.vx * dt + smx * 0.05; d.y += d.vy * dt * (1 + ps * 8); }
+    if (d.y < -4) { d.y = H + 4; d.x = Math.random() * W; }
+    if (d.x < -4) d.x = W + 4; if (d.x > W + 4) d.x = -4;
+    ctx.fillStyle = rgba(d.c, d.a); ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawScrim() {
+  // keep the title readable over the chart
+  const r = copyEl.getBoundingClientRect();
+  if (!r.width) return;
+  const cx = r.left + r.width * 0.42, cy = r.top + r.height * 0.5, rad = Math.max(r.width, r.height) * 0.85;
+  const g = ctx.createRadialGradient(cx, cy, rad * 0.1, cx, cy, rad);
+  g.addColorStop(0, "rgba(11,15,20,0.82)"); g.addColorStop(0.6, "rgba(11,15,20,0.55)"); g.addColorStop(1, "rgba(11,15,20,0)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+function drawVignette() {
+  const g = ctx.createRadialGradient(W * 0.5, H * 0.45, Math.min(W, H) * 0.3, W * 0.5, H * 0.5, Math.max(W, H) * 0.8);
+  g.addColorStop(0, "rgba(11,15,20,0)"); g.addColorStop(1, "rgba(5,7,10,0.75)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+function drawCrosshair(info, T, ps) {
+  const ok = hoverI >= 0 && (reduce || T > READY_AT) && ps < 0.15 && info;
+  if (!ok) { readout.classList.remove("on"); return; }
+  const i = hoverI, x = xOf(i);
+  ctx.save();
+  ctx.strokeStyle = "rgba(237,241,244,0.28)"; ctx.setLineDash([3, 4]);
+  ctx.beginPath(); ctx.moveTo(x, yTop - 10); ctx.lineTo(x, yBot); ctx.stroke(); ctx.setLineDash([]);
+  const c = D.spy[i];
+  ctx.fillStyle = "rgba(237,241,244,0.06)"; ctx.fillRect(x0 + i * step, yTop, step, yBot - yTop);
+  for (const [v, col] of [[D.haa[i], D.state[i] === "d" ? COL.shelter : COL.accent], [D.b6040[i], COL.cool], [c[3], COL.warm]]) {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, yOf(v), 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  ctx.restore();
+  const prev = k => i === 0 ? 1 : k[i - 1];
+  const ret = (now, before) => minus(((now / before - 1) * 100 >= 0 ? "+" : "") + ((now / before - 1) * 100).toFixed(1)) + "%";
+  const stName = { o: ["Invested", COL.accent], p: ["Partly in shelter", "#d8c36a"], d: ["Shelter (canary)", COL.shelter] }[D.state[i]];
+  readout.innerHTML =
+    `<div class="m"><span>${monthLabel(D.months[i])}</span><span class="st" style="color:${stName[1]}">${stName[0]}</span></div>` +
+    `<div class="row"><i class="sw" style="--c:${COL.accent}"></i><span>HAA (net)</span><b>${D.haa[i].toFixed(2)}</b><span class="r">${ret(D.haa[i], prev(D.haa))}</span></div>` +
+    `<div class="row"><i class="sw" style="--c:${COL.cool}"></i><span>60/40</span><b>${D.b6040[i].toFixed(2)}</b><span class="r">${ret(D.b6040[i], prev(D.b6040))}</span></div>` +
+    `<div class="row"><i class="sw" style="--c:${COL.warm}"></i><span>SPY</span><b>${c[3].toFixed(2)}</b><span class="r">${ret(c[3], c[0])}</span></div>`;
+  const rw = readout.offsetWidth || 200, rh = readout.offsetHeight || 90;
+  let left = px + 16, top = py - rh - 14;
+  if (left + rw > W - 10) left = px - rw - 16;
+  if (top < 10) top = py + 18;
+  readout.style.left = left + "px"; readout.style.top = top + "px";
+  readout.classList.add("on");
+}
+
+// ---------- DOM timeline ----------
+let titleOn = false, kpisOn = false, readyOn = false, bootOut = false;
+function updateDom(T, ps) {
+  if (bootEls.length && !bootOut) {
+    for (const el of bootEls) if (T >= +el.dataset.t) el.classList.add("on");
+    if (countEl) countEl.textContent = Math.round(D.n_closes * easeOut(clamp((T - 260) / 900, 0, 1))).toLocaleString("en-US");
+    const u = clamp(T / BOOT_END, 0, 1);
+    if (fillEl) fillEl.style.width = (easeInOut(u) * 100).toFixed(1) + "%";
+    if (pctEl) pctEl.textContent = Math.round(u * 100) + "%";
+    if (T >= BOOT_END) { bootOut = true; boot.classList.add("out"); setTimeout(() => { boot.style.display = "none"; }, 450); }
+  }
+  if (!titleOn && T >= TITLE_START - 50) { titleOn = true; copyEl.classList.add("in"); }
+  if (!kpisOn && T >= KPI_START) { kpisOn = true; kpiBox.classList.add("in"); }
+  if (kpisOn && !reduce) {
+    kpiEls.forEach((el, i) => {
+      const final = kpiFinal[i], u = clamp((T - KPI_START - i * 160) / 800, 0, 1);
+      if (u <= 0) return;
+      let s = "";
+      for (let j = 0; j < final.length; j++) {
+        const ch = final[j];
+        // digits settle from left to right; at u = 1 every digit is final
+        s += (u < 1 && /[0-9]/.test(ch) && u < 0.15 + 0.85 * (j + 1) / final.length) ? String(Math.floor(Math.random() * 10)) : ch;
+      }
+      if (el.textContent !== s) el.textContent = s;
+    });
+  }
+  if (!readyOn && T >= READY_AT - 600) { readyOn = true; hud.classList.add("ready"); }
+  // scroll: the title lifts and blurs away, the canvas tips backwards
+  if (!reduce) {
+    copyEl.style.transform = `translate3d(0, ${(-ps * H * 0.32).toFixed(1)}px, 0) scale(${(1 - ps * 0.08).toFixed(4)})`;
+    copyEl.style.opacity = (1 - clamp(ps * 1.6, 0, 1)).toFixed(3);
+    copyEl.style.filter = ps > 0.01 ? `blur(${(ps * 10).toFixed(1)}px)` : "none";
+    cue.style.opacity = readyOn ? (1 - clamp(ps * 3, 0, 1)).toFixed(3) : "";
+    const o = clamp((ps - 0.45) / 0.3, 0, 1);
+    outro.style.opacity = o.toFixed(3);
+    outro.style.transform = `translateY(calc(-50% + ${((1 - o) * 30).toFixed(1)}px))`;
+    outro.style.filter = o < 1 ? `blur(${((1 - o) * 8).toFixed(1)}px)` : "none";
+    cv.style.transform = ps > 0.001 ? `perspective(1200px) rotateX(${(ps * 18).toFixed(2)}deg) translateY(${(-ps * 4).toFixed(2)}%)` : "none";
+    cv.style.opacity = (1 - clamp((ps - 0.55) / 0.45, 0, 1) * 0.55).toFixed(3);
+  }
+}
+
+// ---------- main loop ----------
+let last = performance.now(), ps = 0;
+if (reduce) { copyEl.classList.add("in"); kpiBox.classList.add("in"); hud.classList.add("ready"); titleOn = kpisOn = readyOn = true; }
+function frame(now) {
+  const raw = now - last, dt = Math.min(48, raw); last = now;   // raw: wall-clock age for rings and notes
+  const T = timeline();
+  const sp = scrollProgress();
+  ps = reduce ? 0 : ps + (sp.p - ps) * 0.16;
+  if (Math.abs(sp.p - ps) < 0.0005) ps = sp.p;
+  smx += (mx - smx) * 0.06; smy += (my - smy) * 0.06;
+  updateDom(T, ps);
+  if (sp.visible) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = COL.ink; ctx.fillRect(0, 0, W, H);
+    // ambient glows
+    const g1 = ctx.createRadialGradient(W * 0.82, H * 0.2, 0, W * 0.82, H * 0.2, W * 0.55);
+    g1.addColorStop(0, "rgba(242,201,76,0.07)"); g1.addColorStop(1, "rgba(242,201,76,0)");
+    ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
+    const g2 = ctx.createRadialGradient(W * 0.15, H * 0.9, 0, W * 0.15, H * 0.9, W * 0.5);
+    g2.addColorStop(0, "rgba(143,179,217,0.06)"); g2.addColorStop(1, "rgba(143,179,217,0)");
+    ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+    drawFloor(T, ps);
+    drawDust(dt, ps);
+    const [sx, sy] = shake(T);
+    ctx.save(); ctx.translate(sx + smx * 10, sy + smy * 6);
+    drawAxis(T, ps);
+    drawCrises(T, ps);
+    const lineDone = reduce ? 1 : clamp((T - LINE_START) / LINE_DUR, 0, 1);
+    drawCandles(T, ps, 1 - lineDone * 0.4);
+    frontBeam(T);
+    const info = drawLines(T, ps);
+    drawRings(Math.min(raw, 400), info);
+    drawParticles(dt);
+    drawHead(info, T, ps);
+    drawEndLabels(T, ps, info);
+    drawCrosshair(info, T, ps);
+    ctx.restore();
+    drawScan(T);
+    drawScrim();
+    drawVignette();
+    if (grain) {
+      ctx.save(); ctx.globalAlpha = 0.045; ctx.globalCompositeOperation = "overlay";
+      ctx.translate(reduce ? 0 : Math.random() * 140, reduce ? 0 : Math.random() * 140);
+      ctx.fillStyle = grain; ctx.fillRect(-140, -140, W + 280, H + 280); ctx.restore();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+layout();
+window.addEventListener("resize", () => { layout(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { layout(); });
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

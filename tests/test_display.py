@@ -88,3 +88,23 @@ def test_tool_chip_labels():
     assert label == "Ran backtest · top 3 · canary off · 2015-01–end"
     assert ui.tool_chip_label("compare_scenarios", {"scenarios": [{}, {}]}) == "Compared 2 scenarios"
     assert ui.tool_chip_label("get_holdings", {"start": "2022-01", "end": "2022-12"}) == "Read holdings · 2022-01–2022-12"
+
+
+# ---------- cover of the Backtest page ----------
+
+def test_cover_data_matches_backtest(baseline_prices):
+    from haa.cover import cover_data, cover_json
+    from haa.metrics import metrics_table
+    result = run_backtest(baseline_prices)
+    data = cover_data(result, baseline_prices)
+    n = len(result.returns)
+    assert len(data["months"]) == len(data["spy"]) == len(data["haa"]) == len(data["state"]) == n
+    # the HAA line and the candle closes are the same growth of 1 as the Backtest chart
+    assert data["haa"][-1] == pytest.approx((1 + result.net_ret).prod(), rel=1e-4)
+    assert data["spy"][-1][3] == pytest.approx((1 + result.bench_spy).prod(), rel=1e-4)
+    for open_, high, low, close in data["spy"]:
+        assert low <= min(open_, close) and high >= max(open_, close)
+    table = metrics_table(result, config.BENCH_6040)
+    cagr = data["kpis"][0]
+    assert cagr["haa"] == pytest.approx(round(table.loc["CAGR", config.HAA_NET] * 100, 2))
+    assert "</" not in cover_json(result, baseline_prices)
