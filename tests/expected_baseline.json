@@ -1,0 +1,185 @@
+{
+  "_how_to_fill": "Run scripts/colab_export_snippet.py in a new cell after Restart session and run all in Colab, and paste its output here. Percentages are in percent units (9.62 = 9.62%), ratios are plain numbers, the en dash marks a benchmark against itself.",
+  "backtest_period": {
+    "first_month": null,
+    "last_month": null,
+    "n_months": null
+  },
+  "table1_vs_6040": {
+    "HAA (gross)": {
+      "Ann. avg return": null,
+      "CAGR": null,
+      "Ann. volatility": null,
+      "Sharpe ratio": null,
+      "Beta (monthly)": null,
+      "Alpha (ann.)": null,
+      "Tracking error (ann.)": null,
+      "Information ratio": null,
+      "Max drawdown": null
+    },
+    "HAA (net)": {
+      "Ann. avg return": null,
+      "CAGR": null,
+      "Ann. volatility": null,
+      "Sharpe ratio": null,
+      "Beta (monthly)": null,
+      "Alpha (ann.)": null,
+      "Tracking error (ann.)": null,
+      "Information ratio": null,
+      "Max drawdown": null
+    },
+    "60/40 SPY/AGG": {
+      "Ann. avg return": null,
+      "CAGR": null,
+      "Ann. volatility": null,
+      "Sharpe ratio": null,
+      "Beta (monthly)": "–",
+      "Alpha (ann.)": "–",
+      "Tracking error (ann.)": "–",
+      "Information ratio": "–",
+      "Max drawdown": null
+    },
+    "SPY": {
+      "Ann. avg return": null,
+      "CAGR": null,
+      "Ann. volatility": null,
+      "Sharpe ratio": null,
+      "Beta (monthly)": null,
+      "Alpha (ann.)": null,
+      "Tracking error (ann.)": null,
+      "Information ratio": null,
+      "Max drawdown": null
+    }
+  },
+  "table2_vs_spy": {
+    "HAA (gross)": {
+      "Beta (monthly)": null,
+      "Alpha (ann.)": null,
+      "Tracking error (ann.)": null,
+      "Information ratio": null
+    },
+    "HAA (net)": {
+      "Beta (monthly)": null,
+      "Alpha (ann.)": null,
+      "Tracking error (ann.)": null,
+      "Information ratio": null
+    },
+    "60/40 SPY/AGG": {
+      "Beta (monthly)": null,
+      "Alpha (ann.)": null,
+      "Tracking error (ann.)": null,
+      "Information ratio": null
+    },
+    "SPY": {
+      "Beta (monthly)": "–",
+      "Alpha (ann.)": "–",
+      "Tracking error (ann.)": "–",
+      "Information ratio": "–"
+    }
+  },
+  "cost_table": {
+    "0 bp": {
+      "Ann. avg return": null,
+      "CAGR": null,
+      "Sharpe ratio": null,
+      "Alpha (ann.)": null,
+      "Information ratio": null
+    },
+    "5 bp": {
+      "Ann. avg return": null,
+      "CAGR": null,
+      "Sharpe ratio": null,
+      "Alpha (ann.)": null,
+      "Information ratio": null
+    },
+    "10 bp": {
+      "Ann. avg return": null,
+      "CAGR": null,
+      "Sharpe ratio": null,
+      "Alpha (ann.)": null,
+      "Information ratio": null
+    },
+    "25 bp": {
+      "Ann. avg return": null,
+      "CAGR": null,
+      "Sharpe ratio": null,
+      "Alpha (ann.)": null,
+      "Information ratio": null
+    },
+    "50 bp": {
+      "Ann. avg return": null,
+      "CAGR": null,
+      "Sharpe ratio": null,
+      "Alpha (ann.)": null,
+      "Information ratio": null
+    }
+  },
+  "crisis_table": {
+    "GFC (partial): Aug 2008 - Mar 2009": {
+      "HAA (net)": {
+        "Total return": null,
+        "Max drawdown": null
+      },
+      "60/40 SPY/AGG": {
+        "Total return": null,
+        "Max drawdown": null
+      },
+      "SPY": {
+        "Total return": null,
+        "Max drawdown": null
+      }
+    },
+    "COVID: Feb - Apr 2020": {
+      "HAA (net)": {
+        "Total return": null,
+        "Max drawdown": null
+      },
+      "60/40 SPY/AGG": {
+        "Total return": null,
+        "Max drawdown": null
+      },
+      "SPY": {
+        "Total return": null,
+        "Max drawdown": null
+      }
+    },
+    "Inflation/rates: Jan - Dec 2022": {
+      "HAA (net)": {
+        "Total return": null,
+        "Max drawdown": null
+      },
+      "60/40 SPY/AGG": {
+        "Total return": null,
+        "Max drawdown": null
+      },
+      "SPY": {
+        "Total return": null,
+        "Max drawdown": null
+      }
+    }
+  },
+  "daily_drawdown_table": {
+    "HAA (net)": {
+      "Monthly data (Table 1)": null,
+      "Daily data": null,
+      "Date of daily trough": null,
+      "Understatement (pp)": null
+    },
+    "60/40 SPY/AGG": {
+      "Monthly data (Table 1)": null,
+      "Daily data": null,
+      "Date of daily trough": null,
+      "Understatement (pp)": null
+    },
+    "SPY": {
+      "Monthly data (Table 1)": null,
+      "Daily data": null,
+      "Date of daily trough": null,
+      "Understatement (pp)": null
+    }
+  },
+  "turnover": {
+    "avg_annual_one_way_turnover_pct": null,
+    "avg_annual_cost_drag_pct": null
+  }
+}
