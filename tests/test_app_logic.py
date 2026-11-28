@@ -156,3 +156,10 @@ def test_haiku_gets_no_fallbacks(tools):
     client = FakeClient()
     agent.answer(client, "claude-haiku-5-5", [], "Summary?", backtest, prices)
     assert "fallbacks" not in client.calls[0]
+
+
+def test_system_prompt_limits_scope():
+    prompt = agent.SYSTEM_PROMPT
+    assert "Scope:" in prompt
+    assert "decline in one short sentence" in prompt
+    assert "do not change them" in prompt
