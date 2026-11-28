@@ -1,7 +1,7 @@
 """Data for the animated cover on top of the Backtest page.
 
 The cover always shows the prospectus baseline (baseline parameters, frozen
-snapshot), so it does not change when the sidebar changes. It only reads
+snapshot), so it does not change with the Assumptions panel. It only reads
 numbers that the engine has already computed; nothing here changes a result.
 """
 

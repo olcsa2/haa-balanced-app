@@ -1,4 +1,4 @@
-"""Two related strategies for the Origins page (app only, not part of the prospectus).
+"""Two related strategies for the Story page (app only, not part of the prospectus).
 
 GEM (Antonacci's Global Equities Momentum, as specified in DESIGN.md):
     at each month-end compare the 12-month returns of SPY and VEA; hold the

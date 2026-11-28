@@ -12,10 +12,8 @@ result = ui.current_result()
 params = result.params
 _, use_latest = ui.current_params()
 
-ui.cover()
-
 ui.page_header("01 — Backtest", "Backtest",
-               "How HAA-Balanced would have performed with the parameters in the sidebar, "
+               "How HAA-Balanced would have performed with the settings under Assumptions (top right), "
                "compared with a 60/40 SPY/AGG portfolio and SPY.")
 st.html(ui.sample_line(result))
 ui.show_engine_notes(result)
