@@ -31,15 +31,15 @@ haa-balanced-app/
 ├── CLAUDE.md
 ├── README.md                   # what the app is, live link, how to run locally, how it maps to the notebook
 ├── requirements.txt            # pinned versions
-├── app.py                      # Streamlit entry point (st.navigation), sidebar parameters, disclaimer
+├── app.py                      # Streamlit entry point (st.navigation, top position), top bar, control strip, disclaimer
 ├── pages/
+│   ├── 0_Home.py              # cinematic cover + scroll story (default page), see DESIGN.md §9
 │   ├── 1_Backtest.py
 │   ├── 2_Robustness.py
 │   ├── 3_Live_signal.py
 │   ├── 4_Rebalance.py
 │   ├── 5_AI_analyst.py
-│   ├── 6_Method.py
-│   └── 7_Origins.py
+│   └── 6_Method.py
 ├── haa/
 │   ├── __init__.py
 │   ├── config.py               # tickers, baseline parameters, dates
@@ -47,7 +47,8 @@ haa-balanced-app/
 │   ├── core.py                 # momentum, weights, backtest, daily valuation
 │   ├── metrics.py              # calc_metrics, max_drawdown, tables
 │   ├── charts.py               # plotly figures
-│   ├── related.py              # GEM and Faber GTAA-5 for the Origins page (app only)
+│   ├── related.py              # GEM and Faber GTAA-5 for the home page story (app only)
+│   ├── landing.py              # prepares the JSON data for the home page component
 │   └── agent.py                # Claude tool-use loop and tool definitions (Phase 4)
 ├── scripts/
 │   └── update_prices.py        # downloads daily prices to data/prices_latest.parquet
@@ -141,15 +142,15 @@ Option details (all of them must collapse to the notebook when set to baseline):
 
 ## 8. Pages
 
-Sidebar on all pages: parameter controls, a **"Reset to prospectus baseline"** button, and a badge "✓ Matches prospectus (notebook baseline)" that is visible only when all parameters equal the baseline and the baseline snapshot is used. Add a toggle "Extend sample to latest data" that switches to `prices_latest.parquet`; when it is on, the badge is hidden.
+No sidebar (see DESIGN.md §9.1). A control strip under the top bar on every analytical page holds the parameter controls, a **"Reset to prospectus baseline"** button, and a badge "✓ Matches prospectus (notebook baseline)" that is visible only when all parameters equal the baseline and the baseline snapshot is used. Add a toggle "Extend sample to latest data" that switches to `prices_latest.parquet`; when it is on, the badge is hidden.
 
+0. **Home** – the default page: cinematic cover, loading intro and scroll story, which includes the Origins content (history, authors, related strategies, published results, and the like-for-like race against GEM and Faber GTAA-5). Full specification in `DESIGN.md`, Sections 4b and 9.
 1. **Backtest** – KPI row (CAGR, Sharpe, max drawdown for HAA net / 60/40 / SPY). Cumulative performance chart starting at 1 with both benchmarks. Table 1 (benchmark 60/40) and Table 2 (beta, alpha, tracking error, IR vs SPY), formatted like the notebook. Drawdown chart with a monthly/daily toggle. Stacked weights chart. Crisis table. Turnover and cost drag. Every number gets a one-line plain-English tooltip saying what it means for the investor.
 2. **Robustness** – Sharpe heatmap of TOP_N (2–6) × cost (0, 5, 10, 25, 50 bp). Canary on vs off. Lookback sets (1-3-6-12, 12 only, 1-3-6). Execution close vs next day. Sub-periods: full sample vs from 2023-03-01 (after the paper's publication; label it "post-publication, out of sample"). Cache expensive grids with `st.cache_data`.
 3. **Live signal** – The last official signal (latest completed month-end) and its weights. A provisional signal "if the month ended today", from the latest prices. The TIP momentum value with a gauge showing its distance from zero. Provisional vs official weights side by side. The next rebalance date (last trading day of the month). Snapshot date and data source shown clearly.
 4. **Rebalance** – The user enters the portfolio value (EUR or USD) and current holdings in `st.data_editor` (ticker, shares) or uploads a CSV. Choice of target: official or provisional signal. Output: an order list (ticker, current shares, target shares, whole-share buy/sell, estimated cost at tc_bps), leftover cash and a CSV download. A note that EEA/UK retail investors cannot buy US-domiciled ETFs under PRIIPs, and that UCITS equivalents would add tracking difference. No broker connection.
 5. **AI analyst** – see Section 10.
 6. **Method** – Strategy rules, data, timing, assumptions and limitations (taken from the notebook text), links to the notebook and the GitHub repo, and an AI-use note stating that the app was built with Claude Code and the analyst uses the Claude API.
-7. **Origins** – the history, authors, related strategies and published results of HAA, plus a like-for-like comparison with GEM and Faber GTAA-5 computed in the app. Full specification in `DESIGN.md`, Section 4b. Built after the redesign shell is approved.
 
 Charts: plotly, one consistent colour per series across all pages (HAA, 60/40, SPY). Clean layout: `st.set_page_config(layout="wide")`, a short intro sentence on top of each page, no emoji clutter.
 

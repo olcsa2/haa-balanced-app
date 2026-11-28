@@ -17,17 +17,21 @@ backtest engine.
 
 | Page | What it shows | Notebook sections |
 |---|---|---|
+| Home | Intro that builds the backtest from real data (SPY candles, HAA growth of 1, headline numbers), then a scroll story: drawdowns, the canary and the weights it moved, the momentum ranking on five real month-ends, the history of HAA (with sources), a like-for-like race against GEM and Faber GTAA-5 computed in the app (not part of the prospectus), published and replicated results, results since publication | 9–13 (baseline numbers) |
 | Backtest | KPIs, growth of 1, Table 1 (vs 60/40), Table 2 (vs SPY), monthly/daily drawdowns, weights, crisis table, turnover and cost table | 3–13 |
 | Robustness | Sharpe heatmap TOP_N × costs; canary on/off; lookback sets; execution close vs next day; full sample vs post-publication (from Mar 2023) | 11 and extensions |
-| Live signal | Official signal (latest month-end), provisional signal (latest close), TIP momentum gauge, next rebalance date | 4–5 applied to the latest data |
+| Live | Official signal (latest month-end), provisional signal (latest close), TIP momentum gauge, next rebalance date | 4–5 applied to the latest data |
 | Rebalance | Order list from your holdings (whole shares, estimated costs, leftover cash), CSV download | – |
-| AI analyst | Questions in plain language, answered with tool calls to the engine (password-protected) | – |
+| AI Analyst | Questions in plain language, answered with tool calls to the engine (password-protected) | – |
 | Method | Rules, data, timing, measures, limitations, links, AI use | 2–8, 14–15 |
-| Origins | History of HAA and Keller's earlier models (with sources), related strategies, a like-for-like race against GEM and Faber GTAA-5 computed in the app (not part of the prospectus), published and replicated results, results since publication | – |
 
 Code: `haa/core.py` (momentum, allocation rule, backtest, daily valuation), `haa/metrics.py`
 (measures and tables), `haa/data.py` (snapshots), `haa/charts.py`, `haa/ui.py` (shared Streamlit
-helpers), `haa/agent.py` (AI analyst tools and loop), `haa/related.py` (GEM and GTAA-5 for the Origins page). Pages live in `app_pages/` (not `pages/`, which Streamlit would treat as its older automatic multipage folder).
+helpers), `haa/agent.py` (AI analyst tools and loop), `haa/related.py` (GEM and GTAA-5 for the home page), `haa/landing.py` (builds the home page from engine
+output; styles and motion in `assets/landing.html`). Pages live in `app_pages/` (not `pages/`, which
+Streamlit would treat as its older automatic multipage folder). There is no sidebar: tabs in the top
+bar switch pages, and a control strip under the top bar (analytical pages) shows the current settings,
+with **Adjust** for all controls and **Reset to baseline**. Settings persist across pages.
 
 ## Baseline parameters and the parity guarantee
 
@@ -39,7 +43,7 @@ target-to-target turnover, benchmarks 60/40 SPY/AGG (monthly rebalanced) and SPY
 Backtest period: Aug 2008 – Oct 2026 (219 months)
 ```
 
-With these settings and the frozen snapshot `data/prices_baseline.parquet`, the sidebar shows
+With these settings and the frozen snapshot `data/prices_baseline.parquet`, the top bar shows
 **"✓ Matches prospectus (notebook baseline)"**. Two automated tests back this up:
 
 - `tests/test_core.py::test_engine_matches_notebook_code_baseline` runs a copy of the notebook code

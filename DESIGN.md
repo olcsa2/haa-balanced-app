@@ -223,3 +223,111 @@ Purpose: a beautiful, calm, editorial page where the user can explore where HAA 
    - reduced-motion check;
    - click every control and confirm there are no console errors and no layout jumps.
 6. **Cloud check.** Push, open the deployed Streamlit Cloud app, and confirm fonts, CSS and animations work there too (not only locally).
+
+## 9. Redesign v2 – cinematic home page, top navigation, no sidebar
+
+This section **overrides** earlier sections wherever they conflict:
+- Section 4 items 2–3: the sidebar control deck is replaced by a top bar and a control strip.
+- Section 4b: Origins is no longer a separate page; it becomes the story of the home page.
+- Section 5: the home page intro may run longer than 600 ms, see 9.4.
+
+Goal: the first thing a visitor sees is a cinematic, data-driven opening that tells the HAA story as they scroll. It ends in a clear path into the analytical pages. It must look like the work of a top design studio: precise, dynamic, spectacular, and still readable. Every animation is built from **real data computed by the app's engine**, never from fake decorative data.
+
+### 9.1 Navigation and layout
+
+- **No sidebar on any page.**
+  - Use `st.navigation(..., position="top")` if the pinned Streamlit version supports it; otherwise build a custom top bar with `st.page_link`.
+  - Hide the sidebar and its toggle with CSS on `data-testid` selectors.
+  - Set `initial_sidebar_state="collapsed"` as a fallback.
+- **Top bar (sticky, every page):**
+  - wordmark "HAA-Balanced" on the left;
+  - tabs in the centre: Home, Backtest, Robustness, Live, Rebalance, AI Analyst, Method;
+  - on the right: the data snapshot pill and the baseline badge.
+- **Tab style:**
+  - a modern segmented control, not default links;
+  - the active tab gets an accent underline or pill that slides smoothly to the new tab (CSS transition on the indicator);
+  - hover states are subtle;
+  - on mobile it collapses into a horizontally scrollable row.
+  - It must not look like a generated template: refined spacing, optical alignment, small caps or medium weight, no icons unless they add meaning.
+- **Control strip (analytical pages only, under the top bar):**
+  - one compact line of parameter chips summarising the current settings (e.g. "Top 4 · 1-3-6-12 · 10 bp · Canary on · Monthly · Close");
+  - an "Adjust" button opening a `st.popover` (or expander) with all controls, grouped as before;
+  - "Reset to baseline" sits next to it.
+  - Parameters live in `st.session_state`, so they persist across pages.
+  - When a parameter changes, the changed chip briefly highlights.
+
+### 9.2 Home page = cover + loading intro + scroll story (`pages/0_Home.py`, default page)
+
+Build the home page as **one full-bleed, self-contained HTML/CSS/JS component** rendered with `st.components.v1.html` (or a v2 custom component if the pinned version supports it):
+- tall, with no internal scrollbar;
+- data injected as JSON from Python (`haa/landing.py` prepares it from `run_backtest` and `haa/related.py`).
+
+Technical rules:
+- **Rendering:** canvas or SVG for charts, the Web Animations API or a vendored animation library. If a library is used (e.g. GSAP), inline a pinned copy in the HTML; do not load it from a CDN at runtime.
+- **Scroll triggers:** the component sits in an iframe, so use `IntersectionObserver` (which measures against the top-level viewport) to trigger each section when it scrolls into view.
+  - Continuous scroll-scrubbing is allowed only if reading the parent scroll position works both locally and on Streamlit Cloud. Test it on both, and otherwise fall back to trigger-on-enter.
+  - Never hijack or slow down the user's scrolling.
+- **Replay:** the full intro plays once per browser session (`sessionStorage` flag in try/catch). On later visits it shortens to about 1 s. A "Skip intro" control is visible during the intro.
+- **Reduced motion:** with `prefers-reduced-motion`, everything renders in its final state immediately.
+- **Performance:** 60 fps on a normal laptop, `devicePixelRatio`-aware canvas, pause animation loops when off-screen, total component under ~1.5 MB.
+- **Cold start:** Streamlit Cloud's own wake-up screen cannot be customised; this intro starts once the app is running.
+
+### 9.3 The story (top to bottom)
+
+Use real data in every act. The text must stay on screen and readable after each animation: animations reveal content, they never remove it.
+
+0. **Opening sequence (on load, ~3–4 s, skippable).**
+   - The screen starts dark. Monthly SPY candlesticks from the backtest period rise from the baseline one after another, like a skyline being built.
+   - At 2008, 2020 and 2022 the falling candles flash in `--down`.
+   - A canary-yellow HAA equity curve then draws across the skyline, visibly flatter through the crashes.
+   - The title "HAA-Balanced" assembles above it, and the three headline numbers (CAGR, Sharpe, max drawdown of HAA net, baseline) count up.
+   - The scene does **not** stop abruptly. The camera eases out (long ease-out, ~800 ms), the candles dim into a quiet background texture, the curve keeps a very subtle idle shimmer, and a scroll cue fades in.
+   - All numbers are the prospectus baseline, labelled with the period.
+1. **"Markets fall. Portfolios don't have to fall with them."**
+   - Drawdown curves of SPY, 60/40 and HAA fill downward as the section enters, with the three crises labelled.
+   - Underneath, the max-drawdown values as large numbers.
+2. **The canary.**
+   - The TIP momentum line runs across the period and the zero line glows.
+   - Each month the canary fires, a pulse marks it, and the portfolio weight bar below flows into shelter (BIL/IEF).
+   - Uses the real monthly weights and the real TIP momentum.
+3. **Momentum ranking.**
+   - A short "bar chart race" of the eight offensive assets' momentum scores over 4–6 real, illustrative months (pick months with clear reshuffles).
+   - The top 4 light up, and any with negative momentum are swapped for shelter.
+4. **Origins.** The content of Section 4b, items 3–5: the Keller family timeline, the family tree of ideas, and how the relatives differ. Nodes reveal in sequence as they enter the view.
+5. **The race.**
+   - The like-for-like comparison from Section 4b item 6 (HAA vs GEM vs GTAA-5 vs 60/40 vs SPY), lines drawn one after another, HAA last and thickest.
+   - Below the chart, the metrics table.
+6. **What others found, and since publication.** Section 4b items 7–8: published and replicated results in their own clearly labelled table, plus the post-publication scoreboard.
+7. **Call to action.** "Open the backtest lab" (primary) and "See this month's signal" (secondary), linking to the Backtest and Live pages. Below them, the disclaimer and the sources list.
+
+### 9.4 Motion quality bar
+
+- **Choreography, not effects:** every act has a lead element, followed by supporting elements with a 60–120 ms stagger.
+- **Easing:** long ease-outs for arrivals, no linear motion, no bounce except tiny confirmations.
+- **Nothing ends abruptly:** every sequence decelerates into a resting state. Idle states are allowed to breathe very subtly; they never jump.
+- **Duration:** the intro sequence may run 3–4 s. Section reveals take 600–1400 ms. UI feedback stays under 300 ms.
+- **Camera and depth:** subtle parallax between the background texture, the charts and the text layer is welcome, as long as the text never moves under the reader's eyes while they read.
+
+### 9.5 Correctness and legibility (fix everywhere, not only on Home)
+
+- **Chart accuracy:**
+  - every chart on the home page and the former Origins page is generated from engine output;
+  - add `tests/test_landing.py`, asserting that the JSON fed to the component matches `run_backtest` / `related.py` results (final values, max drawdowns, canary months) for the baseline;
+  - re-check every external number and date against its source; remove anything unverified.
+- **No overlaps:**
+  - audit every page at 1440, 1024 and 390 px for text over text, labels over lines, legends over data, and annotations colliding;
+  - fix by layout: margins, direct labels with collision offsets, legends moved outside the plot area, fewer tick labels on small screens;
+  - for the crisis shading labels, place them above the plot area.
+- **Content stays visible:** if JavaScript fails, the page must still show the text and static final-state charts (render a static fallback underneath, or build the component so its initial DOM is the final state, and animate from there).
+
+### 9.6 Process for this redesign
+
+Do it in one go. Do not stop for approval.
+1. Read Sections 1–9.
+2. Implement.
+3. Self-check in the browser preview with screenshots at 1440, 1024 and 390 px, plus a short screen recording or frame sequence of the intro and of each scroll act.
+4. Fix what looks wrong.
+5. Run `pytest`.
+6. Make one commit and push.
+7. Check the deployed app on Streamlit Cloud (the intro, the scroll triggers, the fonts, no sidebar).
+8. Report what you built, any compromises Streamlit forced, and anything you could not verify.

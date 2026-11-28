@@ -20,7 +20,7 @@ st.button("Refresh with live Yahoo Finance prices",
           help="Downloads the last few weeks of prices. Cached for 15 minutes.",
           on_click=lambda: st.session_state.update(live_requested=True))
 if not params.is_baseline():
-    st.info("The signal uses the strategy settings in the sidebar, which differ from the prospectus baseline.")
+    st.info("The signal uses the strategy settings in the strip above, which differ from the prospectus baseline.")
 
 official_date = signals["official_date"]
 provisional_date = signals["provisional_date"]
@@ -64,7 +64,7 @@ with right:
         ui.countdown(close, "Next rebalance")
     change = (tip_provisional - tip_official) * 100
     if not params.use_canary:
-        reading = "The canary rule is switched off in the sidebar, so TIP does not affect the weights."
+        reading = "The canary rule is switched off (see Adjust), so TIP does not affect the weights."
     elif tip_provisional > 0:
         reading = (f"TIP momentum is {tip_provisional * 100:.2f} pp above zero: the portfolio would stay "
                    "in offensive mode if the month ended today.")
@@ -108,7 +108,7 @@ def momentum_text(value):
 
 
 ui.section("Momentum scores", "Average of the 1, 3, 6 and 12-month returns (or the lookbacks chosen "
-                              "in the sidebar), at the official month-end and at the latest close.")
+                              "in the strip above), at the official month-end and at the latest close.")
 official = signals["official_weights"]
 provisional = signals["provisional_weights"]
 momentum = pd.DataFrame({

@@ -7,35 +7,47 @@ from streamlit.testing.v1 import AppTest
 
 from haa import config
 
+HOME = "app_pages/0_Home.py"
 PAGES = ["app_pages/1_Backtest.py", "app_pages/2_Robustness.py", "app_pages/3_Live_signal.py",
-         "app_pages/4_Rebalance.py", "app_pages/5_AI_analyst.py", "app_pages/6_Method.py",
-         "app_pages/7_Origins.py"]
-TITLES = {"app_pages/7_Origins.py": "Where HAA comes from"}
+         "app_pages/4_Rebalance.py", "app_pages/5_AI_analyst.py", "app_pages/6_Method.py"]
+TITLES = {"app_pages/3_Live_signal.py": "Live signal", "app_pages/5_AI_analyst.py": "AI analyst"}
 TIMEOUT = 180
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
-def run_page(page, widget_values=None):
-    """Run app.py, then the page.
+def run_page(page, stored_values=None):
+    """Run app.py (Home is the default page), then switch to `page`.
 
-    Sidebar values are set through session state before the first run: on a
-    rerun with file-based st.navigation pages, AppTest runs only the page
-    file and not app.py (the browser does run app.py), so widget clicks
-    cannot be simulated here.
+    Parameters are set through their store keys (p_...) before the first run,
+    the same values the Adjust panel writes.
     """
     at = AppTest.from_file(APP, default_timeout=TIMEOUT)
-    for key, value in (widget_values or {}).items():
+    for key, value in (stored_values or {}).items():
         at.session_state[key] = value
     at.run()
-    if page != PAGES[0]:
+    if page != HOME:
         at.switch_page(page).run()
     return at
+
+
+def html_text(at):
+    """All st.html output of the run (top bar, badge, chips, tables) as one string."""
+    return " ".join(str(el.proto) for el in at.get("html"))
 
 
 @pytest.fixture(autouse=True)
 def need_snapshots():
     if not (config.BASELINE_FILE.exists() and config.LATEST_FILE.exists()):
         pytest.skip("price snapshots not found")
+
+
+def test_home_runs():
+    at = run_page(HOME)
+    assert not at.exception, [e.value for e in at.exception]
+    assert at.session_state["params"].is_baseline()
+    text = html_text(at)
+    assert "Educational backtest. Not investment advice." in text      # disclaimer in the top bar
+    assert "Matches prospectus" in text
 
 
 @pytest.mark.parametrize("page", PAGES)
@@ -47,8 +59,8 @@ def test_page_runs_with_baseline(page):
 
 
 NON_BASELINE = {
-    "w_top_n": 3, "w_canary": False, "w_rebalance": "Q", "w_execution": "next_day",
-    "w_turnover": "drift", "w_latest": True, "w_lookbacks": [3, 12], "w_tc_bps": 25.0,
+    "p_top_n": 3, "p_canary": False, "p_rebalance": "Q", "p_execution": "next_day",
+    "p_turnover": "drift", "p_latest": True, "p_lookbacks": [3, 12], "p_tc_bps": 25.0,
 }
 
 
@@ -59,18 +71,28 @@ def test_page_runs_with_other_parameters(page):
     params = at.session_state["params"]
     assert params.top_n == 3 and params.rebalance == "Q" and params.lookbacks == (3, 12)
     assert not params.is_baseline()
+    assert "Top 3" in html_text(at)                     # the control strip shows the setting
+
+
+def test_parameters_persist_across_pages():
+    at = run_page(HOME, {"p_top_n": 2})
+    at.switch_page(PAGES[0]).run()
+    at.switch_page(PAGES[5]).run()                      # Method has no controls
+    at.switch_page(PAGES[1]).run()
+    assert at.session_state["params"].top_n == 2
 
 
 def test_display_period():
-    at = run_page(PAGES[0], {"w_period": ("2015-01", "2020-12")})
+    at = run_page(PAGES[0], {"p_period": ("2015-01", "2020-12")})
     assert not at.exception, [e.value for e in at.exception]
     params = at.session_state["params"]
     assert (params.start, params.end) == ("2015-01", "2020-12")
     assert not params.is_baseline()
-    assert not any("Matches prospectus" in str(el.proto) for el in at.sidebar)
+    assert "Matches prospectus" not in html_text(at)
 
 
-def test_sidebar_defaults_are_the_baseline():
-    at = run_page(PAGES[0])
-    assert at.session_state["params"].is_baseline()
-    assert any("Matches prospectus" in str(el.proto) for el in at.sidebar)
+def test_top_bar_has_every_page():
+    at = run_page(HOME)
+    links = " ".join(str(el.proto) for el in at.get("page_link"))
+    for title in ["Home", "Backtest", "Robustness", "Live", "Rebalance", "AI Analyst", "Method"]:
+        assert title in links, title

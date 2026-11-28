@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<!--
+  Home page of the HAA-Balanced app (DESIGN.md section 9).
+  The HTML below __BODY__ is built by haa/landing.py in its FINAL state from
+  engine data. This file adds styles and a small motion script that animates
+  from that state: the intro once per browser session (about 1 s on later
+  visits), each act when it scrolls into view. No external libraries. With
+  prefers-reduced-motion, or if the script fails, the final state is shown.
+-->
+<style>
+@font-face { font-family: "Fraunces"; src: url("/app/static/fonts/fraunces-latin-standard-normal.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Hanken Grotesk"; src: url("/app/static/fonts/hanken-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "JetBrains Mono"; src: url("/app/static/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+:root {
+  --ink: #0b0f14; --surface: #11161d; --raised: #18202a; --line: #222c38; --line-strong: #2f3c4b;
+  --text: #edf1f4; --muted: #8d99a6; --dim: #5d6975;
+  --accent: #f2c94c; --cool: #8fb3d9; --warm: #c98f6b; --up: #4cc38a; --down: #ef6b6b; --shelter: #3fb6a8;
+  --display: "Fraunces", Georgia, "Times New Roman", serif;
+  --body: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --out: cubic-bezier(0.16, 1, 0.3, 1);          /* long ease-out for arrivals */
+  --inout: cubic-bezier(0.45, 0, 0.2, 1);
+  --hero-h: 760px;
+  --col: min(1120px, calc(100vw - 2 * var(--gut)));
+  --gut: clamp(18px, 5vw, 64px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--ink); color: var(--text); font-family: var(--body); font-variant-numeric: tabular-nums; overflow: hidden; }
+a { color: var(--accent); }
+sup a { text-decoration: none; font-weight: 600; font-size: 0.85em; padding-left: 1px; }
+.muted { color: var(--muted); }
+
+/* ---------- shared chart frame ---------- */
+.plot { position: relative; }
+.plot .layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.plot path, .plot line { vector-effect: non-scaling-stroke; fill: none; }
+.grid { stroke: var(--line); stroke-width: 1; }
+.crisis { fill: rgba(239, 107, 107, 0.07); }
+.crisis-labels { position: absolute; left: 0; right: 0; bottom: 100%; height: 34px; pointer-events: none; }
+.crisis-label { position: absolute; bottom: 4px; font: 600 10.5px/1 var(--mono); letter-spacing: 0.04em; color: #f3a3a3;
+                white-space: nowrap; padding-left: 6px; border-left: 1px solid rgba(239, 107, 107, 0.6); }
+.crisis-label.row1 { bottom: 19px; }
+.glabels { position: absolute; inset: 0; pointer-events: none; }
+/* value labels sit outside the plot, left of the axis, so they never cover a line */
+.plot { --gl: 42px; }
+.glabel { position: absolute; right: 100%; margin-right: 8px; transform: translateY(-50%); font: 500 10.5px/1 var(--mono); color: var(--dim); white-space: nowrap; }
+.years { position: absolute; left: 0; right: 0; top: 100%; height: 26px; pointer-events: none; }
+.yr { position: absolute; top: 9px; transform: translateX(-50%); font: 500 10.5px/1 var(--mono); color: var(--dim); }
+.end { position: absolute; left: 100%; margin-left: 10px; transform: translateY(-50%); font: 600 12.5px/1 var(--body); white-space: nowrap; }
+.end small { font: 500 10px/1 var(--mono); color: var(--muted); letter-spacing: 0.06em; }
+.end.accent { color: var(--accent); font: 500 17px/1 var(--display); }
+.end.warm { color: var(--warm); font: 500 15px/1 var(--display); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font: 500 11.5px/1.3 var(--body); color: var(--muted); margin: 0 0 14px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { display: inline-block; flex: none; }
+.sw.line { width: 18px; height: 3px; border-radius: 2px; background: var(--text); }
+.sw.line.dash { background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 8px) !important; color: var(--muted); }
+.sw.accent, .sw.line.accent { background: var(--accent); }
+.sw.cool { background: var(--cool); } .sw.warm { background: var(--warm); }
+.sw.box { width: 11px; height: 11px; border-radius: 3px; }
+.sw.box.shelter { background: rgba(63, 182, 168, 0.35); box-shadow: inset 0 0 0 1px var(--shelter); }
+.sw.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(242, 201, 76, 0.25); }
+.sw.candle { width: 10px; height: 12px; background: linear-gradient(90deg, transparent 0 1px, rgba(76,195,138,.7) 1px 4px, transparent 4px 6px, rgba(239,107,107,.7) 6px 9px, transparent 9px); }
+
+/* ---------- hero ---------- */
+.hero { position: relative; height: var(--hero-h); min-height: 560px; overflow: hidden;
+        display: grid; grid-template-rows: auto 1fr; padding: clamp(22px, 5vh, 56px) var(--gut) 64px;
+        background: radial-gradient(60% 50% at 80% 10%, rgba(242, 201, 76, 0.07), transparent 70%),
+                    radial-gradient(50% 50% at 0% 100%, rgba(143, 179, 217, 0.06), transparent 70%); }
+.hero-copy { position: relative; z-index: 2; max-width: 1240px; }
+.kicker { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; font: 600 11px/1 var(--body); letter-spacing: 0.2em;
+          text-transform: uppercase; color: var(--muted); }
+.kicker .rule { width: 36px; height: 1px; background: var(--accent); flex: none; transform-origin: left; }
+.title { margin: 0; font: 500 clamp(44px, 6.6vw, 104px)/0.95 var(--display); letter-spacing: -0.035em; }
+.title .ch { display: inline-block; }
+.title .ch:nth-child(n+4) { color: var(--accent); font-style: italic; font-weight: 420; }
+.hero-sub { margin: 14px 0 0; max-width: 60ch; color: var(--muted); font-size: clamp(14px, 1.1vw, 17px); line-height: 1.55; }
+.kpis { display: flex; flex-wrap: wrap; gap: 14px clamp(22px, 3.5vw, 56px); margin-top: clamp(14px, 2.6vh, 28px); }
+.kpi .k { display: block; font: 500 10.5px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.kpi .v { display: block; margin-top: 8px; font: 450 clamp(26px, 2.8vw, 42px)/1 var(--display); color: var(--accent); letter-spacing: -0.02em; }
+.kpi .vs { display: block; margin-top: 7px; font-size: 11.5px; color: var(--muted); }
+.hero-chart { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 0; margin-top: clamp(20px, 3vh, 34px);
+              transform-origin: 50% 100%; }
+.hero-chart .legend { margin: 0 0 40px; }
+.hero .plot { flex: 1; min-height: 140px; margin: 0 92px 30px var(--gl); }
+.hero .glabel { color: var(--dim); }
+.cd line { stroke-width: 1; }
+.cd.up line { stroke: rgba(76, 195, 138, 0.55); } .cd.up rect { fill: rgba(76, 195, 138, 0.5); }
+.cd.dn line { stroke: rgba(239, 107, 107, 0.6); } .cd.dn rect { fill: rgba(239, 107, 107, 0.6); }
+.candles { opacity: 0.5; }
+.cd { transform-box: view-box; transform-origin: 0 100px; }
+.haa { stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; }
+.glow { stroke: rgba(242, 201, 76, 0.22); stroke-width: 8; stroke-linejoin: round; }
+.idle .glow { animation: breathe 5.5s ease-in-out infinite; }
+.offscreen .glow { animation-play-state: paused; }
+@keyframes breathe { 50% { stroke: rgba(242, 201, 76, 0.36); } }
+.skip { position: absolute; top: 18px; right: var(--gut); z-index: 3; font: 600 11px/1 var(--body); letter-spacing: 0.14em; text-transform: uppercase;
+        color: var(--muted); background: rgba(17, 22, 29, 0.8); border: 1px solid var(--line-strong); border-radius: 999px; padding: 9px 14px;
+        cursor: pointer; display: none; }
+.anim .skip { display: block; }
+.skip:hover, .skip:focus-visible { color: var(--text); border-color: var(--accent); outline: none; }
+.skip.gone { opacity: 0; pointer-events: none; transition: opacity 400ms; }
+.cue { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 3; font: 600 11px/1 var(--body); letter-spacing: 0.16em;
+       text-transform: uppercase; color: var(--muted); text-decoration: none; padding: 8px 12px; white-space: nowrap; }
+.cue span { display: inline-block; margin-left: 6px; color: var(--accent); }
+.cue:hover { color: var(--text); }
+.idle .cue span { animation: nudge 2.4s var(--inout) infinite; }
+@keyframes nudge { 50% { transform: translateY(4px); } }
+
+/* ---------- acts ---------- */
+.act { width: var(--col); margin: 0 auto; padding: clamp(80px, 12vh, 140px) 0 0; }
+.act-head { max-width: 780px; margin-bottom: 40px; }
+.act-no { margin: 0 0 14px; font: 500 12px/1 var(--mono); color: var(--accent); letter-spacing: 0.1em; display: flex; align-items: center; gap: 12px; }
+.act-no::after { content: ""; width: 56px; height: 1px; background: linear-gradient(90deg, var(--accent), transparent); }
+h2 { margin: 0; font: 500 clamp(30px, 4.2vw, 56px)/1.04 var(--display); letter-spacing: -0.025em; }
+h3 { margin: 64px 0 18px; font: 500 clamp(21px, 2vw, 26px)/1.2 var(--display); letter-spacing: -0.01em; }
+.lede { margin: 18px 0 0; color: var(--muted); font-size: clamp(15px, 1.2vw, 18px); line-height: 1.65; }
+.note { color: var(--muted); font-size: 13px; line-height: 1.65; max-width: 820px; margin: 18px 0 0; }
+.computed { display: inline-block; margin-top: 10px; font: 600 10.5px/1 var(--body); letter-spacing: 0.1em; text-transform: uppercase;
+            color: var(--accent); border: 1px solid rgba(242, 201, 76, 0.35); border-radius: 999px; padding: 5px 11px; }
+.plot-dd, .plot-race { height: clamp(240px, 42vh, 420px); margin: 40px 0 34px var(--gl); }
+.plot-race { margin-right: 96px; }
+.plot-tip { height: clamp(170px, 26vh, 260px); margin: 10px 0 18px var(--gl); }
+.plot-weights { height: 64px; margin: 6px 0 34px var(--gl); }
+.dd-warm .fill { fill: rgba(201, 143, 107, 0.10); } .dd-warm .stroke { stroke: var(--warm); stroke-width: 1.4; }
+.dd-cool .fill { fill: rgba(143, 179, 217, 0.12); } .dd-cool .stroke { stroke: var(--cool); stroke-width: 1.4; }
+.dd-accent .fill { fill: rgba(242, 201, 76, 0.22); } .dd-accent .stroke { stroke: var(--accent); stroke-width: 2.2; }
+.bignums, .scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.bignum .k, .score .k { display: block; font: 500 11px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.bignum b, .score b { display: block; margin: 10px 0 6px; font: 450 clamp(30px, 4vw, 54px)/1 var(--display); letter-spacing: -0.02em; }
+.bignum .sub, .score .sub { font-size: 12px; color: var(--muted); }
+.accent b { color: var(--accent); } .cool b { color: var(--cool); } .warm b { color: var(--warm); }
+.zero { stroke: rgba(242, 201, 76, 0.55); stroke-width: 1; }
+.tip { stroke: var(--text); stroke-width: 1.6; stroke-linejoin: round; }
+.shelter-band { fill: rgba(63, 182, 168, 0.16); }
+.zero-label { color: var(--accent) !important; }
+.pulses { position: absolute; inset: 0; pointer-events: none; }
+.pulse { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--accent);
+         box-shadow: 0 0 0 3px rgba(242, 201, 76, 0.25); }
+.strip-title { margin: 30px 0 0; font: 600 11px/1 var(--body); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.legend-below { margin-top: -4px; }
+
+/* ranking */
+.rank-panel { --rh: 46px; border-top: 1px solid var(--line); padding-top: 24px; }
+.rank-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 18px; }
+.rank-month { font: 500 clamp(26px, 3vw, 38px)/1 var(--display); }
+.rank-tip { font: 500 12px/1 var(--mono); color: var(--muted); }
+.rank-rows { position: relative; height: calc(8 * var(--rh)); }
+.row { position: absolute; left: 0; right: 0; top: calc(var(--rank) * var(--rh)); height: calc(var(--rh) - 8px);
+       display: grid; grid-template-columns: 56px 1fr 74px 96px; align-items: center; gap: 14px;
+       transition: top 800ms var(--out); }
+.row .t { font: 600 14px/1 var(--mono); color: var(--muted); }
+.row.top .t { color: var(--text); }
+.bar-wrap { position: relative; height: 100%; }
+.bar-wrap::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--line-strong); }
+.bar { position: absolute; top: 20%; bottom: 20%; width: var(--w); border-radius: 3px; transition: width 800ms var(--out), left 800ms var(--out), background 400ms; }
+.bar.pos { left: 50%; background: #3a4654; }
+.bar.neg { right: 50%; background: rgba(239, 107, 107, 0.45); }
+.row.top .bar.pos { background: var(--accent); }
+.row.weak .bar { background: var(--down); }
+.row .m { font: 500 13px/1 var(--mono); text-align: right; color: var(--muted); }
+.row.top .m { color: var(--text); }
+.row .tag { font: 600 10.5px/1 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+.row.weak .tag { color: var(--shelter); }
+.rank-weights { margin: 22px 0 0; font: 500 13px/1.5 var(--mono); color: var(--muted); }
+.steps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.step { font: 500 12px/1 var(--mono); color: var(--muted); background: transparent; border: 1px solid var(--line-strong); border-radius: 999px;
+        padding: 8px 12px; cursor: pointer; transition: color 200ms, border-color 200ms, background 200ms; }
+.step:hover { color: var(--text); }
+.step.on { color: #17130a; background: var(--accent); border-color: var(--accent); }
+.step:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* origins */
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); position: relative; }
+.timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 37px; height: 1px; background: var(--line-strong); }
+.tl { padding-right: 14px; position: relative; }
+.tl .yr { display: block; font: 500 22px/1 var(--display); }
+.tl .dot { display: block; width: 11px; height: 11px; border-radius: 50%; background: var(--ink); border: 2px solid var(--muted); margin: 10px 0 12px; position: relative; }
+.tl.haa .dot { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 4px rgba(242, 201, 76, 0.2); }
+.tl b { display: block; font-size: 15px; } .tl.haa b { color: var(--accent); }
+.tl .full { display: block; font-size: 12px; color: var(--muted); margin: 3px 0 8px; }
+.tl p { margin: 0; font-size: 13px; line-height: 1.55; }
+.tree-wrap { margin-top: 8px; }
+.tree { display: block; width: 100%; max-width: 980px; height: auto; margin: 0 auto; }
+.tree .node rect { fill: var(--surface); stroke: var(--line-strong); }
+.tree .node.accent rect { stroke: var(--accent); fill: rgba(242, 201, 76, 0.08); }
+.tree .t { fill: var(--text); font: 500 14px var(--display); } .tree .s { fill: var(--muted); font: 11.5px var(--body); }
+.tree .edge { fill: none; stroke: #6b7886; stroke-width: 1.4; }
+.tree .elabel rect { fill: var(--ink); stroke: var(--line-strong); }
+.tree .elabel text { fill: #b6c0ca; font: italic 11px var(--body); }
+.tree-list { display: none; margin: 0; padding-left: 20px; }
+.tree-list li { margin-bottom: 10px; } .tree-list b { display: block; font: 500 16px var(--display); } .tree-list span { color: var(--muted); font-size: 13px; }
+.table-wrap { overflow-x: auto; margin-top: 8px; }
+table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.t th { text-align: left; font: 600 10.5px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+             padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line-strong); vertical-align: bottom; }
+table.t td { padding: 12px 14px 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.5; }
+table.t.text td { min-width: 9rem; }
+table.t.num td:not(:first-child), table.t.num th:not(:first-child) { text-align: right; font-family: var(--mono); font-size: 13px; }
+table.t tr.hl td { color: var(--accent); }
+table.t td .sw { margin-right: 8px; vertical-align: middle; }
+
+/* end */
+
+.act.finale { padding-bottom: 80px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 30px 0 0; }
+.btn { display: inline-flex; align-items: center; gap: 10px; font: 600 14px/1 var(--body); text-decoration: none; border-radius: 999px;
+       padding: 15px 22px; transition: background 200ms, color 200ms, border-color 200ms, transform 200ms; }
+.btn.primary { background: var(--accent); color: #17130a; }
+.btn.primary:hover { background: #ffd966; transform: translateY(-1px); }
+.btn.ghost { color: var(--text); border: 1px solid rgba(237, 241, 244, 0.18); }
+.btn.ghost:hover { border-color: var(--accent); color: var(--accent); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.disclaimer { margin: 26px 0 0; color: var(--muted); font-size: 13px; }
+.sources { color: var(--muted); font-size: 12.5px; line-height: 1.6; padding-left: 22px; max-width: 900px; }
+.sources li { margin-bottom: 6px; } .sources a { color: var(--cool); word-break: break-all; }
+.sources li.flash { color: var(--text); }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1000px) {
+  .timeline { grid-template-columns: 1fr; padding-left: 26px; }
+  .timeline::before { left: 5px; right: auto; top: 0; bottom: 0; width: 1px; height: auto; }
+  .tl { padding: 0 0 22px; } .tl .dot { position: absolute; left: -26px; top: 6px; margin: 0; }
+}
+@media (max-width: 680px) {
+  .yr.minor, .yr.half { display: none; }
+  .hero { padding-bottom: 56px; }
+  .hero .plot { margin-right: 70px; }
+  .hero-chart .legend { margin-bottom: 36px; }
+  .kpi .vs { display: none; }
+  .bignums, .scores { grid-template-columns: 1fr; gap: 18px; }
+  .plot-race { margin-right: 84px; }
+  .tree { display: none; } .tree-list { display: block; }
+  .rank-panel { --rh: 40px; }
+  .row { grid-template-columns: 40px 1fr 58px 62px; gap: 8px; }
+  .row .tag { font-size: 9.5px; letter-spacing: 0.06em; }
+  .end.accent { font-size: 15px; }
+  .skip { top: 12px; }
+}
+@media (max-height: 700px) and (max-width: 680px) { .hero-sub { display: none; } }
+</style>
+</head>
+<body>
+__BODY__
+<script>
+(function () {
+"use strict";
+const DATA = __DATA__;
+const doc = document.documentElement;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const canAnimate = !reduce && typeof Element.prototype.animate === "function";
+if (canAnimate) doc.classList.add("anim");
+let played = false;
+try { played = sessionStorage.getItem("haa-intro") === "1"; sessionStorage.setItem("haa-intro", "1"); } catch (e) {}
+const S = played ? 0.28 : 1;                        // later visits: the intro takes about 1 s
+const OUT = "cubic-bezier(0.16, 1, 0.3, 1)", INOUT = "cubic-bezier(0.45, 0, 0.2, 1)";
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+// ---------- the iframe: full height, no inner scrollbar; the hero fills the visible window ----------
+const fe = (() => { try { return window.frameElement; } catch (e) { return null; } })();
+const pdoc = (() => { try { return window.parent.document; } catch (e) { return null; } })();
+function topbarHeight() {
+  const bar = pdoc && pdoc.querySelector(".st-key-topbar");
+  return bar ? bar.getBoundingClientRect().height : 64;
+}
+function sizeHero() {
+  try {
+    const h = Math.max(560, window.parent.innerHeight - topbarHeight());
+    doc.style.setProperty("--hero-h", h + "px");
+  } catch (e) {}
+}
+function fit() {
+  if (!fe) return;
+  const h = Math.ceil(document.body.scrollHeight);
+  if (Math.abs(fe.getBoundingClientRect().height - h) > 1) {
+    fe.style.setProperty("height", h + "px", "important");
+    if (fe.parentElement) fe.parentElement.style.setProperty("height", h + "px", "important");
+  }
+}
+sizeHero(); fit();
+try { new ResizeObserver(fit).observe(document.body); } catch (e) { setInterval(fit, 1000); }
+try { window.parent.addEventListener("resize", () => { sizeHero(); fit(); }); } catch (e) {}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+
+// in-page links (#act-..., #src-n) scroll the Streamlit page, not this frame
+function scroller() {
+  let el = fe && fe.parentElement;
+  while (el && pdoc && el !== pdoc.body) {
+    const s = window.parent.getComputedStyle(el);
+    if (/(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight) return el;
+    el = el.parentElement;
+  }
+  return null;
+}
+function scrollToEl(el) {
+  try {
+    const target = fe.getBoundingClientRect().top + el.getBoundingClientRect().top - topbarHeight() - 16;
+    (scroller() || window.parent).scrollBy({ top: target, behavior: reduce ? "auto" : "smooth" });
+  } catch (e) { el.scrollIntoView(); }
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("a");
+  if (!a) return;
+  const href = a.getAttribute("href") || "";
+  if (href.startsWith("#")) {
+    const el = document.getElementById(href.slice(1));
+    if (el) { e.preventDefault(); scrollToEl(el); if (el.tagName === "LI") { el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); } }
+  } else if (a.dataset.nav) {
+    // switch Streamlit page through the top-bar tab (keeps the session); the href is the fallback
+    const tab = pdoc && pdoc.querySelector(`.st-key-nav_${a.dataset.nav} a`);
+    if (tab) { e.preventDefault(); tab.click(); }
+  }
+});
+
+// ---------- helpers ----------
+function countUp(el, ms, delay) {
+  const end = parseFloat(el.dataset.count), suffix = el.dataset.suffix || "", final = el.textContent;
+  const decimals = (el.dataset.count.split(".")[1] || "").length;
+  const t0 = performance.now() + delay;
+  el.textContent = (0).toFixed(decimals) + suffix;
+  function tick(now) {
+    const u = Math.min(1, Math.max(0, (now - t0) / ms));
+    const e = 1 - Math.pow(1 - u, 4);
+    el.textContent = (u >= 1 ? final : (end * e).toFixed(decimals).replace("-", "−") + suffix);
+    if (u < 1 && !skipped) requestAnimationFrame(tick); else el.textContent = final;
+  }
+  requestAnimationFrame(tick);
+}
+function reveal(el, ms, delay, easing) {
+  return el.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)" }],
+                    { duration: ms, delay, easing: easing || INOUT, fill: "backwards" });
+}
+function rise(el, ms, delay, dist) {
+  return el.animate([{ opacity: 0, transform: `translateY(${dist || 22}px)` }, { opacity: 1, transform: "none" }],
+                    { duration: ms, delay, easing: OUT, fill: "backwards" });
+}
+function fade(el, ms, delay) {
+  return el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, delay, easing: OUT, fill: "backwards" });
+}
+
+// ---------- act 0: the intro ----------
+const hero = $("#hero");
+let skipped = false;
+const introAnims = [];
+function intro() {
+  const candles = $$(".cd", hero), n = candles.length;
+  const T = ms => ms * S;
+  introAnims.push(hero.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T(500), easing: OUT, fill: "backwards" }));
+  introAnims.push($(".kicker .rule", hero).animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: T(700), delay: T(150), easing: OUT, fill: "backwards" }));
+  introAnims.push(fade($(".kicker", hero), T(600), T(150)));
+  // the skyline: SPY candles rise from the baseline one after another
+  candles.forEach((g, i) => {
+    const delay = T(250 + i / n * 1500);
+    introAnims.push(g.animate([{ transform: "scaleY(0)", opacity: 0 }, { transform: "scaleY(1)", opacity: 1 }],
+                              { duration: T(560), delay, easing: OUT, fill: "backwards" }));
+    if (g.classList.contains("cr")) {       // falling candles in a crisis flash red
+      introAnims.push(g.querySelector("rect").animate([{ fill: "#ffb3b3" }, { fill: "#ff6b6b", offset: 0.4 }, { fill: "rgba(239,107,107,0.6)" }],
+                                                       { duration: T(900), delay: delay + T(200), easing: OUT, fill: "backwards" }));
+    }
+  });
+  $$(".crisis-label", hero).forEach((el, k) => introAnims.push(fade(el, T(500), T(300 + k * 550))));
+  // the title assembles, letter by letter
+  $$(".title .ch", hero).forEach((el, i) => introAnims.push(el.animate(
+    [{ opacity: 0, transform: "translateY(0.35em)", filter: "blur(8px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }],
+    { duration: T(900), delay: T(500 + i * 55), easing: OUT, fill: "backwards" })));
+  introAnims.push(rise($(".hero-sub", hero), T(900), T(1100), 14));
+  $$(".kpi", hero).forEach((el, i) => introAnims.push(rise(el, T(900), T(1500 + i * 100), 14)));
+  if (!played) $$(".kpi .v", hero).forEach((el, i) => countUp(el, 1500, 1500 + i * 100));
+  introAnims.push(fade($(".hero-chart .legend", hero), T(700), T(300)));
+  introAnims.push(fade($(".glabels", hero), T(700), T(500)));
+  introAnims.push(fade($(".years", hero), T(700), T(400)));
+  // the HAA curve draws across, then the camera eases out and the candles settle into a texture
+  introAnims.push(reveal($("#hero-line"), T(1500), T(1250)));
+  $$(".end", hero).forEach((el, k) => introAnims.push(fade(el, T(600), T(2650 + k * 120))));
+  introAnims.push($(".hero-chart", hero).animate([{ transform: "scale(1.035)" }, { transform: "scale(1)" }],
+                                                 { duration: T(3400), easing: "cubic-bezier(0.25, 0.1, 0.1, 1)", fill: "backwards" }));
+  introAnims.push($("#hero-candles").animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: T(900), delay: T(2600), easing: OUT, fill: "backwards" }));
+  introAnims.push(fade($("#cue"), T(800), T(3000)));
+  const last = introAnims.reduce((a, b) => (b.effect.getComputedTiming().endTime > a.effect.getComputedTiming().endTime ? b : a));
+  last.finished.then(settle).catch(settle);
+}
+function settle() {
+  hero.classList.add("idle");
+  const skip = $("#skip"); if (skip) skip.classList.add("gone");
+}
+$("#skip").addEventListener("click", () => {
+  skipped = true;
+  introAnims.forEach(a => { try { a.finish(); } catch (e) {} });
+  $$(".kpi .v", hero).forEach(el => { el.textContent = el.textContent; });
+  settle();
+});
+// pause the idle breathing when the hero is off screen
+try { new IntersectionObserver(es => es.forEach(e => hero.classList.toggle("offscreen", !e.isIntersecting))).observe(hero); } catch (e) {}
+
+// ---------- acts 1-7: each plays once when it scrolls into view ----------
+function head(act) {
+  $$(".act-head > *, .act > h2, .act > .lede", act).forEach((el, i) => rise(el, 1000, i * 110));
+  $$(".legend", act).forEach((el, i) => fade(el, 800, 300 + i * 100));
+}
+const ACTS = {
+  falls(act) {
+    head(act);
+    $$(".crisis-label", act).forEach((el, k) => fade(el, 700, 500 + k * 120));
+    $$(".reveal", act).forEach((el, k) => reveal(el, 1400, 350 + k * 260));     // SPY, 60/40, then HAA
+    $$(".bignum", act).forEach((el, k) => rise(el, 900, 1100 + k * 120));
+    $$(".bignum b", act).forEach((el, k) => {
+      const v = parseFloat(el.textContent.replace("−", "-"));
+      el.dataset.count = v.toFixed(2); el.dataset.suffix = "%"; countUp(el, 1300, 1100 + k * 120);
+    });
+    $$(".years, .glabels, .note", act).forEach(el => fade(el, 800, 600));
+  },
+  canary(act) {
+    head(act);
+    const [tip, strip] = $$(".reveal", act);
+    reveal(tip, 1600, 300);
+    reveal(strip, 1600, 450);
+    $$(".pulse", act).forEach(el => {
+      const d = parseFloat(el.style.getPropertyValue("--d")) || 0;
+      el.animate([{ transform: "scale(0)", opacity: 0 }, { transform: "scale(1.8)", opacity: 1, offset: 0.5 }, { transform: "scale(1)", opacity: 1 }],
+                 { duration: 700, delay: 300 + d * 1600, easing: OUT, fill: "backwards" });
+    });
+    $$(".glabels, .years, .strip-title, .legend-below", act).forEach(el => fade(el, 800, 500));
+  },
+  rank(act) {
+    head(act);
+    rise($(".rank-panel", act), 1000, 250);
+    playRanking(700);
+  },
+  origins(act) {
+    head(act);
+    $$("h3, .note", act).forEach(el => rise(el, 900, 200));
+    $$(".tl", act).forEach((el, k) => rise(el, 900, 300 + k * 110, 18));
+    const tree = $(".tree", act);
+    if (tree) treeObserver.observe(tree);
+    $$("table tbody tr", act).forEach((el, k) => fade(el, 700, 300 + k * 90));
+  },
+  race(act) {
+    head(act);
+    $$(".race-line", act).forEach((el, k) => reveal(el, 1300, 400 + k * 420));   // HAA comes last and is thickest
+    $$(".ends .end", act).forEach((el, k) => fade(el, 500, 400 + k * 420 + 1200));
+    $$(".glabels, .years", act).forEach(el => fade(el, 700, 300));
+    $$("table tbody tr", act).forEach((el, k) => fade(el, 700, 2600 + k * 90));
+  },
+  results(act) {
+    head(act);
+    $$("table tbody tr", act).forEach((el, k) => fade(el, 700, 300 + k * 100));
+    $$(".score", act).forEach((el, k) => rise(el, 900, 500 + k * 110));
+    $$(".note, h3, .computed", act).forEach(el => fade(el, 800, 300));
+  },
+  end(act) {
+    head(act);
+    $$(".cta .btn", act).forEach((el, k) => rise(el, 900, 250 + k * 110, 14));
+    $$(".disclaimer, h3, .sources", act).forEach(el => fade(el, 800, 500));
+  },
+};
+// the family tree draws its arrows when the diagram itself is on screen
+const treeObserver = ("IntersectionObserver" in window) ? new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  treeObserver.unobserve(e.target);
+  $$(".edge", e.target).forEach((p, k) => {
+    const len = p.getTotalLength();
+    p.animate([{ strokeDasharray: `${len}`, strokeDashoffset: len }, { strokeDasharray: `${len}`, strokeDashoffset: 0 }],
+              { duration: 1000, delay: 150 + k * 140, easing: INOUT, fill: "backwards" });
+  });
+  $$(".elabel", e.target).forEach((g, k) => fade(g, 500, 800 + k * 140));
+  $$(".node", e.target).forEach((g, k) => fade(g, 600, k * 80));
+}), { threshold: 0.35 }) : { observe() {} };
+
+// ranking: step through the real months, rows slide to their new rank
+const rankRows = $("#rank-rows");
+function pctText(v, d) { return (v > 0 ? "+" : "") + (v * 100).toFixed(d).replace("-", "−") + "%"; }
+function showMonth(k) {
+  const m = DATA.ranking[k];
+  if (!m || !rankRows) return;
+  const limit = Math.max(...DATA.ranking.flatMap(x => x.rows.map(r => Math.abs(r.m)))) * 1.05;
+  m.rows.forEach((r, rank) => {
+    const row = rankRows.querySelector(`.row[data-t="${r.t}"]`);
+    if (!row) return;
+    row.style.setProperty("--rank", rank);
+    row.className = "row" + (r.top ? " top" : "") + (r.weak ? " weak" : "");
+    const bar = row.querySelector(".bar");
+    bar.className = "bar " + (r.m > 0 ? "pos" : "neg");
+    bar.style.setProperty("--w", (Math.abs(r.m) / limit * 50).toFixed(2) + "%");
+    row.querySelector(".m").textContent = pctText(r.m, 1);
+    row.querySelector(".tag").textContent = r.weak ? "→ " + m.shelter : (r.top ? "held" : "");
+  });
+  $("#rank-month").textContent = m.label;
+  $("#rank-tip").textContent = "TIP momentum " + pctText(m.tip, 1) + " · canary " + (m.tip > 0 ? "off" : "on");
+  const w = Object.entries(m.weights).sort((a, b) => b[1] - a[1]).map(([t, v]) => `${t} ${Math.round(v * 100)}%`).join(" · ");
+  $("#rank-weights").textContent = "Weights decided: " + w;
+  $$(".step").forEach(b => b.classList.toggle("on", +b.dataset.k === k));
+  $("#rank-month").animate([{ opacity: 0.2, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 500, easing: OUT });
+}
+let rankTimer = null;
+function playRanking(delay) {
+  clearTimeout(rankTimer);
+  let k = 0;
+  showMonth(0);
+  const next = () => { k += 1; if (k < DATA.ranking.length) { showMonth(k); rankTimer = setTimeout(next, 1700); } };
+  rankTimer = setTimeout(next, delay + 1500);
+}
+$$(".step").forEach(b => b.addEventListener("click", () => { clearTimeout(rankTimer); showMonth(+b.dataset.k); }));
+
+// ---------- start ----------
+if (canAnimate) {
+  intro();
+  // hide each act until it is triggered (CSS-free: an animation with fill "backwards" holds the start state)
+  const acts = $$(".act");
+  const hidden = new Map();
+  acts.forEach(act => {
+    const a = act.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: "forwards" });
+    hidden.set(act, a);
+  });
+  const start = act => {
+    const a = hidden.get(act); if (a) { a.cancel(); hidden.delete(act); }
+    try { ACTS[act.dataset.act](act); } catch (e) { /* the act stays in its final state */ }
+  };
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) { io.unobserve(e.target); start(e.target); }
+    }), { threshold: 0 });
+    acts.forEach(act => io.observe(act));
+  } else {
+    acts.forEach(start);
+  }
+}
+})();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-"""Streamlit helpers shared by all pages: shell, sidebar, cached data and backtests,
+"""Streamlit helpers shared by all pages: shell (top bar, control strip, home page), cached data and backtests,
 and the small display components of the redesign (DESIGN.md).
 
 Display components only format numbers that the engine already computed; they
@@ -48,7 +48,7 @@ SERIES_COLORS = {
     config.BENCH_SPY: "#c98f6b",
 }
 
-# Sidebar widget keys and their baseline values
+# Parameter widget keys and their baseline values (the store keys are p_...)
 DEFAULTS = {
     "w_latest": False,
     "w_top_n": config.TOP_N,
@@ -205,23 +205,32 @@ def _badge_should_pulse(params, use_latest):
     return matches and previous is not True
 
 
-def topbar(params, use_latest):
-    """Sticky top bar: name, descriptor, snapshot date, baseline badge, disclaimer."""
+def topbar(pages, current, params, use_latest):
+    """Sticky top bar on every page: wordmark (with the disclaimer under it), page tabs,
+    the data snapshot pill and the baseline badge.
+
+    The tabs are st.page_link elements (Streamlit's own top navigation can hold
+    neither the pill nor the badge). The active tab carries a CSS anchor; a
+    single capsule slides to it.
+    """
     prices = load_prices(use_latest)
     source = "Latest data" if use_latest else "Snapshot"
     pulse = _badge_should_pulse(params, use_latest)
-    st.html(f"""
-<header class="haa-topbar" role="banner">
-  <div class="brand">
-    <span class="name">HAA<i>·</i>Balanced</span>
-    <span class="desc">Hybrid Asset Allocation, Keller &amp; Keuning (2023)</span>
-  </div>
-  <div class="right">
-    <span class="disclaimer">{DISCLAIMER}</span>
-    <span class="pill"><span class="dot"></span>{source} · {prices.index[-1]:%d %b %Y}</span>
-    {badge_html(params, use_latest, pulse)}
-  </div>
-</header>""")
+    with st.container(key="topbar", horizontal=True, vertical_alignment="center", gap="medium"):
+        with st.container(key="brand", width="content", gap=None):
+            st.page_link(pages[0], label="HAA-Balanced")
+            st.html(f'<span class="tb-disclaimer">{DISCLAIMER}</span>')
+        with st.container(key="nav", horizontal=True, vertical_alignment="center", gap=None):
+            for page in pages:
+                with st.container(key=f"nav_{_slug(page)}", width="content"):
+                    st.page_link(page, label=page.title)
+        with st.container(key="tools", horizontal=True, vertical_alignment="center", width="content", gap="small"):
+            st.html(f'<span class="pill"><span class="dot"></span>{source} · {prices.index[-1]:%d %b %Y}</span>'
+                    f"{badge_html(params, use_latest, pulse)}")
+    active = f".st-key-nav_{_slug(current)} [data-testid='stPageLink-NavLink']"
+    st.html(f"<style>{active} {{ anchor-name: --nav-active; }} {active} p {{ color: var(--text) !important; }}"
+            f"@supports not (anchor-name: --a) {{ {active} {{ background: rgba(242,201,76,0.12) !important;"
+            f" box-shadow: inset 0 0 0 1px rgba(242,201,76,0.32); }} }}</style>")
 
 
 def skeleton(lines=3, tall=True):
@@ -233,91 +242,191 @@ def skeleton(lines=3, tall=True):
     return f'<div class="skeleton" aria-busy="true" aria-label="Loading">{blocks}</div>'
 
 
-# ---------- control deck (sidebar) ----------
+# ---------- parameters: a store that outlives the widgets, and the control strip ----------
+#
+# The controls exist only on the analytical pages. Streamlit forgets a widget's
+# value when a page without that widget runs, so the values live in "store"
+# keys (p_...) that no widget owns. Each widget (w_...) is filled from the store
+# when it is created and writes back to it when it changes.
+
+def _store_key(widget_key):
+    return "p_" + widget_key[2:]
+
+
+def init_store():
+    """Put the baseline values in the store the first time (once per session)."""
+    for key, value in DEFAULTS.items():
+        st.session_state.setdefault(_store_key(key), value)
+    st.session_state.setdefault("p_period", None)
+
+
+def _sync(widget_key):
+    """Widget callback: copy the new widget value into the store."""
+    st.session_state[_store_key(widget_key)] = st.session_state[widget_key]
+
 
 def reset_to_baseline():
-    """Callback of the reset button: put every sidebar control back to the baseline."""
+    """Callback of the reset button: every parameter back to the prospectus baseline."""
     for key, value in DEFAULTS.items():
-        st.session_state[key] = value
+        st.session_state[_store_key(key)] = value
+        st.session_state.pop(key, None)
+    st.session_state["p_period"] = None
     st.session_state.pop("w_period", None)
 
 
-def _deck_label(text):
-    st.sidebar.html(f'<div class="deck-label">{text}</div>')
+def _months(params, use_latest):
+    """Months of the full backtest for these parameters (choices of the display period)."""
+    return [m.strftime("%Y-%m") for m in cached_backtest(params, use_latest).returns.index]
 
 
-def sidebar():
-    """Draw the parameter controls (grouped) and return (params, use_latest)."""
-    for key, value in DEFAULTS.items():
-        st.session_state.setdefault(key, value)
-
-    sb = st.sidebar
-    sb.html('<div class="deck-title">Parameters</div>')
-
-    _deck_label("Signal")
-    use_canary = sb.toggle("Canary rule (TIP) on", key="w_canary",
-                           help="When on, a non-positive TIP momentum sends 100% to the better of BIL and IEF.")
-    lookbacks = sb.multiselect("Momentum lookbacks (months)", LOOKBACK_CHOICES, key="w_lookbacks",
-                               help="Momentum = average return over these windows.")
-    if not lookbacks:
-        sb.warning("Choose at least one lookback; using 1, 3, 6, 12.")
-        lookbacks = list(config.LOOKBACKS)
-
-    _deck_label("Portfolio")
-    top_n = sb.slider("Number of offensive ETFs held (TOP_N)", 1, len(config.OFFENSIVE), key="w_top_n",
-                      help="How many of the 8 offensive ETFs are held, 1/N each.")
-    rebalance = sb.radio("Rebalance frequency", list(REBALANCE_LABELS), key="w_rebalance",
-                         format_func=REBALANCE_LABELS.get, horizontal=True,
-                         help="Signals are computed every month; holdings are reset to target only on these dates.")
-
-    _deck_label("Costs &amp; execution")
-    tc_bps = sb.number_input("Transaction cost (bp per dollar traded)", 0.0, 200.0, step=1.0,
-                             key="w_tc_bps")
-    execution = sb.radio("Execution price", list(EXECUTION_LABELS), key="w_execution",
-                         format_func=EXECUTION_LABELS.get,
-                         help="Trade at the same close as the signal (notebook) or at the next trading day's close.")
-    turnover = sb.radio("Turnover model", list(TURNOVER_LABELS), key="w_turnover",
-                        format_func=TURNOVER_LABELS.get,
-                        help="Target-to-target ignores weight drift inside the month; drift-adjusted includes it.")
-
-    _deck_label("Sample")
-    use_latest = sb.toggle("Extend sample to latest data", key="w_latest",
-                           help="Use the daily-updated snapshot instead of the frozen prospectus snapshot.")
-
-    params = Params(top_n=top_n, lookbacks=tuple(sorted(lookbacks)), tc_bps=tc_bps,
-                    use_canary=use_canary, rebalance=rebalance, execution=execution,
-                    turnover_model=turnover)
-
-    # Display period: chosen from the months of the full backtest
-    months = [m.strftime("%Y-%m") for m in cached_backtest(params, use_latest).returns.index]
-    current = st.session_state.get("w_period")
-    if current is None or current[0] not in months or current[1] not in months:
-        st.session_state["w_period"] = (months[0], months[-1])
-    period = sb.select_slider("Display period", options=months, key="w_period",
-                              help="Measures and charts use only these months. The strategy itself always runs on the full sample.")
+def params_from_store():
+    """(params, use_latest) from the stored values, display period included."""
+    init_store()
+    s = st.session_state
+    lookbacks = s["p_lookbacks"] or list(config.LOOKBACKS)
+    use_latest = bool(s["p_latest"])
+    params = Params(top_n=int(s["p_top_n"]), lookbacks=tuple(sorted(lookbacks)), tc_bps=float(s["p_tc_bps"]),
+                    use_canary=bool(s["p_canary"]), rebalance=s["p_rebalance"], execution=s["p_execution"],
+                    turnover_model=s["p_turnover"])
+    period = s.get("p_period")
+    months = _months(params, use_latest)
+    if not period or period[0] not in months or period[1] not in months:
+        return params, use_latest
     start = None if period[0] == months[0] else period[0]
     end = None if period[1] == months[-1] else period[1]
-    params = Params(top_n=top_n, lookbacks=tuple(sorted(lookbacks)), tc_bps=tc_bps,
-                    use_canary=use_canary, rebalance=rebalance, execution=execution,
-                    turnover_model=turnover, start=start, end=end)
+    return replace(params, start=start, end=end), use_latest
 
-    sb.html('<div style="height:0.6rem"></div>')
-    sb.button("Reset to prospectus baseline", on_click=reset_to_baseline, width="stretch",
-              type="primary")
-    sb.html(f'<div style="margin-top:0.7rem">{badge_html(params, use_latest)}</div>'
-            f'<p class="deck-note">{DISCLAIMER}</p>')
-    return params, use_latest
+
+def _widget(kind, label, key, **kwargs):
+    """Create one control, filled from the store and writing back to it."""
+    if key not in st.session_state:
+        st.session_state[key] = st.session_state[_store_key(key)]
+    return kind(label, key=key, on_change=_sync, args=(key,), **kwargs)
+
+
+def _chips(params, use_latest):
+    """Short labels of the current settings: (name, text)."""
+    return [
+        ("top_n", f"Top {params.top_n}"),
+        ("lookbacks", "-".join(str(x) for x in params.lookbacks)),
+        ("tc_bps", f"{params.tc_bps:g} bp"),
+        ("canary", "Canary on" if params.use_canary else "Canary off"),
+        ("rebalance", REBALANCE_LABELS[params.rebalance]),
+        ("execution", "Close" if params.execution == "close" else "Next day"),
+        ("turnover", "Target turnover" if params.turnover_model == "target" else "Drift turnover"),
+        ("sample", "Latest data" if use_latest else "Prospectus data"),
+        ("period", f"{params.start or 'start'} – {params.end or 'end'}" if (params.start or params.end) else "Full sample"),
+    ]
+
+
+def control_strip(page_slug):
+    """One line under the top bar: chips with the current settings, 'Adjust' (all controls)
+    and 'Reset to baseline'. A chip that just changed lights up once."""
+    params, use_latest = current_params()
+    chips = _chips(params, use_latest)
+    previous = st.session_state.get("_strip_chips")
+    st.session_state["_strip_chips"] = dict(chips)
+    baseline = dict(_chips(Params(), False))
+    html_chips = ""
+    for name, text in chips:
+        css = "chip"
+        if text != baseline[name]:
+            css += " off"
+        if previous is not None and previous.get(name) != text:
+            css += " changed"
+        html_chips += f'<span class="{css}">{html.escape(text)}</span>'
+    with st.container(key="strip", horizontal=True, vertical_alignment="center", gap="small"):
+        st.html(f'<div class="chips" aria-label="Current settings">{html_chips}</div>')
+        with st.expander("Adjust", icon=":material/tune:", key=f"adjust_{page_slug}", width=124):
+            _controls(params, use_latest)
+        st.button("Reset to baseline", on_click=reset_to_baseline, key="strip_reset", type="tertiary",
+                  disabled=not differing_parameters(params, use_latest))
+
+
+def _group(title):
+    st.html(f'<div class="deck-label">{title}</div>')
+
+
+def _controls(params, use_latest):
+    """All parameter controls, grouped as Signal / Portfolio / Costs & execution / Sample."""
+    st.html('<div class="deck-head"><div class="deck-title">Assumptions</div><p class="deck-note">Every analytical page '
+            'uses these settings. The strategy always runs on the full sample; the display period only selects the '
+            'months shown.</p></div>')
+    signal, portfolio, costs, sample = st.columns(4, gap="medium")
+    with signal:
+        _group("Signal")
+        _widget(st.toggle, "Canary rule (TIP) on", "w_canary",
+                help="When on, a non-positive TIP momentum sends 100% to the better of BIL and IEF.")
+        _widget(st.multiselect, "Momentum lookbacks (months)", "w_lookbacks", options=LOOKBACK_CHOICES,
+                help="Momentum = average return over these windows.")
+        if not st.session_state["w_lookbacks"]:
+            st.warning("Choose at least one lookback; using 1, 3, 6, 12.")
+    with portfolio:
+        _group("Portfolio")
+        _widget(st.slider, "Offensive ETFs held (TOP_N)", "w_top_n", min_value=1, max_value=len(config.OFFENSIVE),
+                help="How many of the 8 offensive ETFs are held, 1/N each.")
+        _widget(st.radio, "Rebalance frequency", "w_rebalance", options=list(REBALANCE_LABELS),
+                format_func=REBALANCE_LABELS.get, horizontal=True,
+                help="Signals are computed every month; holdings are reset to target only on these dates.")
+    with costs:
+        _group("Costs &amp; execution")
+        _widget(st.number_input, "Transaction cost (bp per dollar traded)", "w_tc_bps", min_value=0.0,
+                max_value=200.0, step=1.0)
+        _widget(st.radio, "Execution price", "w_execution", options=list(EXECUTION_LABELS),
+                format_func=EXECUTION_LABELS.get,
+                help="Trade at the same close as the signal (notebook) or at the next trading day's close.")
+        _widget(st.radio, "Turnover model", "w_turnover", options=list(TURNOVER_LABELS),
+                format_func=TURNOVER_LABELS.get,
+                help="Target-to-target ignores weight drift inside the month; drift-adjusted includes it.")
+    with sample:
+        _group("Sample")
+        _widget(st.toggle, "Extend sample to latest data", "w_latest",
+                help="Use the daily-updated snapshot instead of the frozen prospectus snapshot.")
+        months = _months(replace(params, start=None, end=None), use_latest)
+        stored = st.session_state.get("p_period")
+        if not stored or stored[0] not in months or stored[1] not in months:
+            stored = (months[0], months[-1])
+        if "w_period" not in st.session_state or tuple(st.session_state["w_period"]) != tuple(stored):
+            st.session_state["w_period"] = stored
+        st.select_slider("Display period", options=months, key="w_period", on_change=_sync, args=("w_period",),
+                         help="Measures and charts use only these months. The strategy itself always runs on the full sample.")
+
+
+def _slug(page):
+    return "".join(ch for ch in page.title.lower() if ch.isalnum())
 
 
 def current_params():
-    """Parameters chosen in the sidebar (set by app.py before the page runs)."""
+    """Parameters set under Adjust (computed by app.py before the page runs)."""
     return st.session_state["params"], st.session_state["use_latest"]
 
 
 def current_result():
-    """Backtest result for the sidebar parameters."""
+    """Backtest result for the current parameters."""
     params, use_latest = current_params()
     return cached_backtest(params, use_latest)
+
+
+# ---------- home page ----------
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _landing_page(template_modified, latest_modified):
+    """The home page HTML (cached; it only changes with the template or the latest snapshot)."""
+    from haa.landing import landing_data, landing_html
+    from haa.related import race
+    base = baseline_result()
+    race_returns, race_turnover = race(base)
+    after = cached_backtest(Params(start="2023-03"), True)
+    return landing_html(landing_data(base, load_prices(False), race_returns, race_turnover, after), DISCLAIMER)
+
+
+def home():
+    """The home page: one full-width component, cover + intro + scroll story. It sizes
+    itself to its content, so the page scrolls as one."""
+    from haa.landing import TEMPLATE_FILE
+    page = _landing_page(TEMPLATE_FILE.stat().st_mtime, config.LATEST_FILE.stat().st_mtime)
+    with st.container(key="home"):
+        st.iframe(page, height=9000)
 
 
 # ---------- page text ----------
@@ -568,7 +677,7 @@ html, body { margin: 0; background: transparent; color: #edf1f4; font-family: "H
 """
 
 
-def canary_gauge(key, provisional, official, height=250):
+def canary_gauge(key, provisional, official, height=300):
     """Semicircle gauge of the TIP momentum around zero. The needle shows the provisional
     value and moves from its previous position; a tick marks the official value."""
     limit = max(0.05, abs(provisional) * 1.4, abs(official) * 1.4)
@@ -736,212 +845,6 @@ def analyst_closed_panel(starters):
   backtest engine, and shows every calculation it ran:</p>
   <div class="q-row">{pills}</div>
 </div>""")
-
-
-# ---------- Origins page widgets (iframes: inline SVG and a little JS, no libraries) ----------
-
-RACE_STYLE = {
-    # name: (colour, dash pattern, width); dashes keep the lines apart without colour
-    config.BENCH_SPY: ("#c98f6b", "", 1.6),
-    config.BENCH_6040: ("#8fb3d9", "", 1.6),
-    "GTAA-5": ("#9fb7a3", "2 4", 1.8),
-    "GEM": ("#b5a8d6", "7 5", 1.8),
-    config.HAA_NET: ("#f2c94c", "", 3.0),
-}
-RACE_LABELS = {config.BENCH_SPY: "SPY", config.BENCH_6040: "60/40", "GTAA-5": "GTAA-5",
-               "GEM": "GEM", config.HAA_NET: "HAA"}
-
-
-def race_chart(wealth, animate, height=460):
-    """Growth of 1 for the like-for-like race. Lines draw in one after another, HAA last
-    and thickest (only on the first view, never under reduced motion)."""
-    order = [n for n in RACE_STYLE if n in wealth.columns]
-    data = {
-        "dates": [d.strftime("%b %Y") for d in wealth.index],
-        "series": [{"name": RACE_LABELS[n], "colour": RACE_STYLE[n][0], "dash": RACE_STYLE[n][1],
-                    "width": RACE_STYLE[n][2], "values": [round(float(v), 4) for v in wealth[n]]}
-                   for n in order],
-        "years": [[i, d.year] for i, d in enumerate(wealth.index) if d.month == 1 and d.year % 2 == 0],
-    }
-    page = IFRAME_HEAD + """
-svg { width: 100%; height: __H__px; display: block; }
-.tip { position: absolute; pointer-events: none; background: #18202a; border: 1px solid #2f3c4b; border-radius: 8px;
-       padding: 8px 10px; font-size: 12px; display: none; min-width: 120px; }
-.tip b { display: block; margin-bottom: 4px; }
-.tip div { display: flex; justify-content: space-between; gap: 12px; }
-</style></head><body style="position:relative">
-<svg id="c" role="img" aria-label="Growth of 1 for HAA, GEM, GTAA-5, 60/40 and SPY"></svg>
-<div class="tip" id="tip"></div>
-<script>
-const D = __DATA__, ANIMATE = __ANIMATE__;
-const svg = document.getElementById("c"), tip = document.getElementById("tip");
-const NS = "http://www.w3.org/2000/svg";
-const W = svg.clientWidth || 900, H = __H__, L = 44, R = 96, T = 14, B = 30;
-svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-const n = D.dates.length;
-const all = D.series.flatMap(s => s.values);
-const lo = Math.min(...all), hi = Math.max(...all);
-const x = i => L + i / (n - 1) * (W - L - R);
-const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
-function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || svg).appendChild(e); return e; }
-const step = hi - lo > 6 ? 2 : 1;
-for (let v = Math.ceil(lo); v <= hi; v += step) {
-  el("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "#222c38"});
-  el("text", {x: L - 8, y: y(v) + 4, fill: "#8d99a6", "font-size": 11, "text-anchor": "end"}).textContent = v.toFixed(1);
-}
-for (const [i, yr] of D.years) el("text", {x: x(i), y: H - 8, fill: "#8d99a6", "font-size": 11, "text-anchor": "middle"}).textContent = yr;
-const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-D.series.forEach((s, k) => {
-  const d = s.values.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
-  const p = el("path", {d, fill: "none", stroke: s.colour, "stroke-width": s.width, "stroke-linejoin": "round"});
-  const label = el("text", {x: W - R + 8, y: y(s.values[n - 1]) + 4, fill: s.colour, "font-size": 12, "font-weight": s.width > 2 ? 700 : 500});
-  label.textContent = s.name + " " + s.values[n - 1].toFixed(2);
-  if (ANIMATE && !reduce) {
-    const len = p.getTotalLength();
-    p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
-    label.style.opacity = 0;
-    const delay = 150 + k * 260;
-    p.animate([{strokeDashoffset: len}, {strokeDashoffset: 0}], {duration: 1100, delay, easing: "cubic-bezier(0.2,0.7,0.2,1)", fill: "forwards"})
-     .finished.then(() => { if (s.dash) { p.style.strokeDasharray = s.dash; p.style.strokeDashoffset = 0; } });
-    label.animate([{opacity: 0}, {opacity: 1}], {duration: 300, delay: delay + 1000, fill: "forwards"});
-  } else if (s.dash) { p.setAttribute("stroke-dasharray", s.dash); }
-});
-// end labels can collide: nudge them apart
-const labels = [...svg.querySelectorAll("text[font-weight]")].sort((a, b) => a.getAttribute("y") - b.getAttribute("y"));
-for (let i = 1; i < labels.length; i++) {
-  const prev = +labels[i - 1].getAttribute("y"), cur = +labels[i].getAttribute("y");
-  if (cur - prev < 14) labels[i].setAttribute("y", prev + 14);
-}
-const guide = el("line", {y1: T, y2: H - B, stroke: "#5d6975", "stroke-dasharray": "3 3", opacity: 0});
-svg.addEventListener("mousemove", e => {
-  const r = svg.getBoundingClientRect(); const px = (e.clientX - r.left) * W / r.width;
-  const i = Math.max(0, Math.min(n - 1, Math.round((px - L) / (W - L - R) * (n - 1))));
-  guide.setAttribute("x1", x(i)); guide.setAttribute("x2", x(i)); guide.setAttribute("opacity", 1);
-  tip.innerHTML = "<b>" + D.dates[i] + "</b>" + D.series.slice().reverse().map(s => `<div><span style="color:${s.colour}">${s.name}</span><span>${s.values[i].toFixed(2)}</span></div>`).join("");
-  tip.style.display = "block";
-  tip.style.left = Math.min(e.clientX - r.left + 14, r.width - 150) + "px"; tip.style.top = "10px";
-});
-svg.addEventListener("mouseleave", () => { tip.style.display = "none"; guide.setAttribute("opacity", 0); });
-</script></body></html>"""
-    page = (page.replace("__H__", str(height - 4))
-            .replace("__DATA__", json.dumps(data))
-            .replace("__ANIMATE__", "true" if animate else "false"))
-    st.iframe(page, height=height)
-
-
-FAMILY_NODES = [
-    # key, x, y, title, subtitle, accent (viewBox 960 x 350; boxes 220 x 64)
-    ("jt", 10, 20, "Cross-sectional momentum", "Jegadeesh & Titman, 1993", False),
-    ("mop", 10, 148, "Time-series momentum", "Moskowitz, Ooi & Pedersen, 2012", False),
-    ("faber", 10, 276, "Trend-following allocation", "Faber, 2007", False),
-    ("dual", 370, 84, "Dual momentum", "Antonacci, 2012", False),
-    ("keller", 370, 252, "Breadth and canary models", "Keller et al., PAA 2016 – BAA 2022", False),
-    ("haa", 730, 168, "Hybrid Asset Allocation", "Keller & Keuning, 2023", True),
-]
-FAMILY_EDGES = [
-    # from, to, label (short, so it fits between the columns)
-    ("jt", "dual", "relative momentum"),
-    ("mop", "dual", "absolute filter"),
-    ("faber", "keller", "switch to safety"),
-    ("dual", "keller", "dual momentum core"),
-    ("keller", "haa", "canary assets"),
-    ("dual", "haa", "top 4 + filter"),
-]
-FAMILY_BOX = (220, 64)
-
-
-def _family_edge(a, b):
-    """SVG path and label position of one arrow between two boxes.
-
-    Boxes in different columns: a curve from the right side of a to the left side
-    of b, label in the middle of the gap. Boxes in the same column: a straight
-    vertical arrow from the bottom of a to the top of b, label beside it.
-    """
-    box_w, box_h = FAMILY_BOX
-    ax, ay = a
-    bx, by = b
-    if ax == bx:
-        x = ax + box_w / 2
-        y1, y2 = ay + box_h, by
-        return f"M{x} {y1 + 2} L{x} {y2 - 8}", (x + 12, (y1 + y2) / 2 + 4, "start")
-    x1, y1 = ax + box_w, ay + box_h / 2
-    x2, y2 = bx, by + box_h / 2
-    mid = (x1 + x2) / 2
-    return f"M{x1 + 2} {y1} C{mid} {y1} {mid} {y2} {x2 - 8} {y2}", (mid, (y1 + y2) / 2 + 4, "middle")
-
-
-def family_tree(animate, height=380):
-    """SVG diagram of HAA's building blocks. The arrows draw in when the diagram scrolls
-    into view (first view only). Below 640 px wide it turns into a simple list."""
-    box_w, box_h = FAMILY_BOX
-    nodes = {key: (x, y) for key, x, y, *_ in FAMILY_NODES}
-    edges, labels = [], []
-    for i, (a, b, label) in enumerate(FAMILY_EDGES):
-        path, (lx, ly, anchor) = _family_edge(nodes[a], nodes[b])
-        delay = 150 + i * 140
-        edges.append(f'<path class="edge" style="animation-delay:{delay}ms" d="{path}" marker-end="url(#arrow)"/>')
-        # the label sits on a small dark pill, drawn last, so no line or box covers the text
-        width = len(label) * 6.1 + 16
-        left = lx - width / 2 if anchor == "middle" else lx - 8
-        labels.append(f'<g class="elabel" style="animation-delay:{delay + 500}ms">'
-                      f'<rect x="{left:.1f}" y="{ly - 13:.1f}" width="{width:.1f}" height="19" rx="9.5"/>'
-                      f'<text x="{lx}" y="{ly}" text-anchor="{anchor}">{label}</text></g>')
-    boxes = []
-    for key, x, y, title, subtitle, accent in FAMILY_NODES:
-        css = "node accent" if accent else "node"
-        boxes.append(f'<g class="{css}"><rect x="{x}" y="{y}" width="{box_w}" height="{box_h}" rx="12"/>'
-                     f'<text x="{x + 16}" y="{y + 28}" class="t">{title}</text>'
-                     f'<text x="{x + 16}" y="{y + 48}" class="s">{subtitle}</text></g>')
-    items = "".join(f"<li><b>{t}</b><span>{s}</span></li>" for _, _, _, t, s, _ in FAMILY_NODES)
-    page = IFRAME_HEAD + """
-svg { width: 100%; max-width: 980px; height: auto; display: block; margin: 0 auto; }
-.node rect { fill: #11161d; stroke: #2f3c4b; }
-.node.accent rect { stroke: #f2c94c; fill: rgba(242,201,76,0.08); }
-.node .t { fill: #edf1f4; font-size: 14px; font-family: "Fraunces", Georgia, serif; }
-.node .s { fill: #8d99a6; font-size: 11.5px; }
-.edge { fill: none; stroke: #6b7886; stroke-width: 1.4; stroke-dasharray: 600; stroke-dashoffset: __OFFSET__; }
-.elabel rect { fill: #0b0f14; stroke: #2f3c4b; }
-.elabel text { fill: #b6c0ca; font-size: 11px; font-style: italic; }
-.elabel { opacity: __LABEL_OPACITY__; }
-.go .edge { animation: draw 900ms cubic-bezier(0.2,0.7,0.2,1) forwards; }
-.go .elabel { animation: fade 500ms ease forwards; }
-@keyframes draw { to { stroke-dashoffset: 0; } }
-@keyframes fade { to { opacity: 1; } }
-ol { display: none; margin: 0; padding: 0 0 0 1.1rem; }
-ol li { margin: 0 0 10px; } ol b { display: block; font-family: "Fraunces", Georgia, serif; font-weight: 500; }
-ol span { color: #8d99a6; font-size: 13px; }
-@media (max-width: 640px) { svg { display: none; } ol { display: block; } }
-@media (prefers-reduced-motion: reduce) {
-  .edge { stroke-dashoffset: 0 !important; animation: none !important; }
-  .elabel { opacity: 1 !important; animation: none !important; }
-}
-</style></head><body>
-<svg id="tree" viewBox="0 0 960 350" role="img" aria-label="Building blocks of HAA: cross-sectional and time-series momentum lead to dual momentum; trend-following and dual momentum lead to Keller's breadth and canary models; these lead to HAA.">
-<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-<path d="M0 0 L10 5 L0 10 z" fill="#6b7886"/></marker></defs>
-__EDGES__
-__BOXES__
-__LABELS__
-</svg>
-<ol>__ITEMS__</ol>
-<script>
-// draw the arrows when the diagram is on screen
-const tree = document.getElementById("tree");
-if (__ANIMATE__) {
-  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); tree.classList.add("go"); } },
-                                      {threshold: 0.45});
-  io.observe(tree);
-}
-</script>
-</body></html>"""
-    page = (page.replace("__EDGES__", "".join(edges))
-            .replace("__BOXES__", "".join(boxes))
-            .replace("__LABELS__", "".join(labels))
-            .replace("__ITEMS__", items)
-            .replace("__ANIMATE__", "true" if animate else "false")
-            .replace("__OFFSET__", "600" if animate else "0")
-            .replace("__LABEL_OPACITY__", "0" if animate else "1"))
-    st.iframe(page, height=height)
 
 
 # ---------- order ticket ----------

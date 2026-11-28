@@ -109,15 +109,33 @@ def _line(name, x, y, width=None):
     )
 
 
-def _end_labels(fig, frame, fmt, row=None, col=None):
-    """Direct labels at the end of each line, instead of a legend."""
+def _end_labels(fig, frame, fmt, row=None, col=None, plot_px=320, min_gap=15):
+    """Direct labels at the end of each line, instead of a legend.
+
+    Labels whose lines end close together are pushed apart (yshift in pixels),
+    so they never print over each other. plot_px is the approximate plot height.
+    """
+    ends = []
     for name in _ordered(list(frame.columns)):
         last = frame[name].dropna()
-        if last.empty:
-            continue
+        if not last.empty:
+            ends.append((name, last.index[-1], float(last.iloc[-1])))
+    if not ends:
+        return
+    lo, hi = float(frame.min().min()), float(frame.max().max())
+    span = (hi - lo) or 1.0
+    # pixel height of each end point, then spread upwards where two are too close
+    order = sorted(ends, key=lambda e: e[2])
+    shifts, previous = {}, None
+    for name, _, value in order:
+        px = (value - lo) / span * plot_px
+        placed = px if previous is None else max(px, previous + min_gap)
+        shifts[name] = placed - px
+        previous = placed
+    for name, x, value in ends:
         fig.add_annotation(
-            x=last.index[-1], y=last.iloc[-1], text=f"{SHORT_NAMES.get(name, name)} {fmt(last.iloc[-1])}",
-            xanchor="left", yanchor="middle", showarrow=False, xshift=6,
+            x=x, y=value, text=f"{SHORT_NAMES.get(name, name)} {fmt(value)}",
+            xanchor="left", yanchor="middle", showarrow=False, xshift=6, yshift=shifts[name],
             font=dict(color=SERIES_COLORS.get(name, MUTED), size=11.5,
                       family=BODY_FONT), row=row, col=col,
         )
@@ -165,13 +183,14 @@ def cumulative_story(wealth, regime, height=520):
         x0, x1 = max(x0, first), min(x1, last)
         fig.add_vrect(x0=x0, x1=x1, fillcolor="rgba(237, 241, 244, 0.05)", line_width=0,
                       layer="below", row=1, col=1)
+        # labels above the plot area (DESIGN.md 9.5), on two rows so neighbours never collide
         fig.add_annotation(x=x0, y=1, yref="y domain", text=CRISIS_SHORT.get(crisis, crisis),
-                           showarrow=False, xanchor="left", yanchor="top", xshift=4,
-                           yshift=-2 - 15 * (label_row % 2),
+                           showarrow=False, xanchor="left", yanchor="bottom", xshift=0,
+                           yshift=3 + 15 * (label_row % 2),
                            font=dict(size=10.5, color=MUTED), row=1, col=1)
         label_row += 1
 
-    _end_labels(fig, wealth, lambda v: f"{v:.2f}", row=1, col=1)
+    _end_labels(fig, wealth, lambda v: f"{v:.2f}", row=1, col=1, plot_px=height * 0.7)
 
     # regime ribbon: one bar per month
     for state, (height_value, colour, label) in REGIME_STYLE.items():
@@ -197,7 +216,7 @@ def cumulative_story(wealth, regime, height=520):
         ), row=2, col=1)
 
     fig.update_layout(height=height, showlegend=False, bargap=0, hovermode="x unified",
-                      margin=dict(l=8, r=86, t=12, b=8))
+                      margin=dict(l=8, r=86, t=44, b=8))
     fig.update_yaxes(tickformat=".1f", title_text="Growth of 1", row=1, col=1)
     fig.update_yaxes(visible=False, range=[0, 1.2], row=2, col=1)
     # fixed range: the ribbon bars would otherwise pad the axis past the last month
