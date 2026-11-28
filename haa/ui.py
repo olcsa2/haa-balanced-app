@@ -559,8 +559,8 @@ def html_table(table, highlight=None, meanings=None, index_label="", signed_cols
 KPI_TEMPLATE = """<!doctype html>
 <html><head><meta charset="utf-8"><meta name="color-scheme" content="dark">
 <style>
-@font-face { font-family: "Fraunces"; src: url("/app/static/fonts/fraunces-latin-standard-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: "Hanken Grotesk"; src: url("/app/static/fonts/hanken-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Fraunces"; src: url("app/static/fonts/fraunces-latin-standard-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Hanken Grotesk"; src: url("app/static/fonts/hanken-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 :root { color-scheme: dark; }
 html, body { margin: 0; background: transparent; }
 body { font-family: "Hanken Grotesk", system-ui, sans-serif; color: #edf1f4; font-variant-numeric: tabular-nums; }
@@ -666,8 +666,8 @@ def delta_chip(current, baseline, decimals, unit, higher_is_better=True):
 
 IFRAME_HEAD = """<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="dark">
 <style>
-@font-face { font-family: "Fraunces"; src: url("/app/static/fonts/fraunces-latin-standard-normal.woff2") format("woff2"); font-weight: 100 900; }
-@font-face { font-family: "Hanken Grotesk"; src: url("/app/static/fonts/hanken-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Fraunces"; src: url("app/static/fonts/fraunces-latin-standard-normal.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Hanken Grotesk"; src: url("app/static/fonts/hanken-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
 :root { color-scheme: dark; }
 html, body { margin: 0; background: transparent; color: #edf1f4; font-family: "Hanken Grotesk", system-ui, sans-serif;
              font-variant-numeric: tabular-nums; }

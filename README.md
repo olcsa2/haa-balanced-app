@@ -1,6 +1,6 @@
 # HAA-Balanced backtest app
 
-**Live app:** _add the Streamlit Community Cloud URL after deployment_
+**Live app:** https://finmodnova.streamlit.app/
 
 An interactive companion to our investor prospectus on **Hybrid Asset Allocation – Balanced**
 (Keller and Keuning 2023, SSRN 4346906), built for the 2270 Financial Modeling group assignment at
@@ -77,7 +77,7 @@ other pages work without it.
 1. Sign in at share.streamlit.io with GitHub and choose **Create app → Deploy a public app from GitHub**.
 2. Repository `haa-balanced-app`, branch `main`, main file `app.py`. Under **Advanced settings**
    choose Python 3.12 and paste the secrets from `.streamlit/secrets.toml.example` with real values.
-3. Put the app URL at the top of this README.
+3. Put the app URL at the top of this README (currently https://finmodnova.streamlit.app/).
 
 ## Data and snapshot policy
 
