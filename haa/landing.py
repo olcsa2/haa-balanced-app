@@ -91,6 +91,27 @@ def path(points):
     return "M" + " L".join(f"{_f(x)} {_f(y)}" for x, y in points)
 
 
+def underwater_path(points, values):
+    """SVG path that draws only the stretches below the previous peak.
+
+    A segment between two months is drawn only if at least one of them is below
+    its peak, so no line runs along the 0% edge while a portfolio sets new highs;
+    each fall is drawn from the last peak to the recovery.
+    """
+    runs, run = [], []
+    for i in range(len(values) - 1):
+        if values[i] < 0 or values[i + 1] < 0:
+            if not run:
+                run = [points[i]]
+            run.append(points[i + 1])
+        elif run:
+            runs.append(run)
+            run = []
+    if run:
+        runs.append(run)
+    return " ".join(path(r) for r in runs)
+
+
 def spread_labels(positions, min_gap, fixed=None):
     """Move label positions (0-100 %) apart so no two are closer than min_gap.
 
@@ -373,6 +394,7 @@ def hero_frame(d, c):
     <div class="intro">
       <p class="kicker">{esc(h['kicker'].format(period=d['period']))}</p>
       <h1 class="title">{esc(h['title'])}</h1>
+      <p class="subtitle">{esc(h['subtitle'])}</p>
       <p class="desc">{esc(h['descriptor'])}</p>
     </div>
     {kpis}
@@ -413,13 +435,16 @@ def drawdowns_frame(d, c):
     def y(v):                                         # 0 at the top, the deepest fall near the bottom
         return v / floor * 100
 
-    grid = "".join(f'<line class="grid" x1="0" x2="1000" y1="{_f(y(v))}" y2="{_f(y(v))}"/>' for v in levels)
+    grid = "".join(f'<line class="grid{" zero" if v == 0 else ""}" x1="0" x2="1000" y1="{_f(y(v))}" y2="{_f(y(v))}"/>'
+                   for v in levels)
     ticks = "".join(f'<span class="tick" style="top:{y(v):.2f}%">{pct(v, 0)}</span>' for v in levels)
     bands, clabels = _crises(d["crises"], n)
     areas = ""
     for name, css, _ in names:
-        pts = [(_x(i, n), y(v)) for i, v in enumerate(d["drawdown"][name])]
-        areas += f'<path class="fill {css}" d="{path(pts)} L1000 0 L0 0 Z"/><path class="stroke {css}" d="{path(pts)}"/>'
+        values = d["drawdown"][name]
+        pts = [(_x(i, n), y(v)) for i, v in enumerate(values)]
+        areas += (f'<path class="fill {css}" d="{path(pts)} L1000 0 L0 0 Z"/>'
+                  f'<path class="stroke {css}" d="{underwater_path(pts, values)}"/>')
     legend = "".join(f'<span><i class="sw {css}"></i>{esc(label)}</span>' for _, css, label in names)
     body = f"""
 <div class="panel">

@@ -43,7 +43,8 @@ else:
     target_label = f"Provisional signal from the close of {signals['provisional_date']:%d %b %Y}"
 st.html(f'<p class="footnote">{target_label}.</p>')
 
-ui.section("Current holdings", "Edit the shares you hold, or upload a CSV with columns ticker, shares.")
+ui.section("Current holdings", "Click a cell in Shares held and type the number of shares, then press Enter. "
+           "You can also upload a CSV with columns ticker, shares.")
 uploaded = st.file_uploader("Upload a CSV with columns ticker, shares (optional)", type="csv")
 if uploaded is not None:
     holdings = pd.read_csv(uploaded)
@@ -54,10 +55,11 @@ if uploaded is not None:
     holdings = holdings[["ticker", "shares"]]
 else:
     holdings = pd.DataFrame({"ticker": config.ALL_TICKERS, "shares": [0.0] * len(config.ALL_TICKERS)})
-holdings = st.data_editor(holdings, num_rows="dynamic", hide_index=True, column_config={
-    "ticker": st.column_config.TextColumn("Ticker"),
-    "shares": st.column_config.NumberColumn("Shares held", min_value=0.0, step=1.0),
-})
+with st.container(key="holdings_editor"):        # keyed so the CSS can tidy the grid's toolbar and editor
+    holdings = st.data_editor(holdings, num_rows="dynamic", hide_index=True, column_config={
+        "ticker": st.column_config.TextColumn("Ticker"),
+        "shares": st.column_config.NumberColumn("Shares held", min_value=0.0, step=1.0),
+    })
 
 # ---------- clean the holdings (and show what is ignored) ----------
 holdings = holdings.dropna(subset=["ticker"])

@@ -130,16 +130,24 @@
 /* Streamlit wraps each keyed container in a layout wrapper: those wrappers are the flex items */
 .st-key-topbar > *:has(> .st-key-brand), .st-key-topbar > *:has(> .st-key-tools) { flex: 0 0 auto !important; }
 .st-key-topbar > *:has(> .st-key-nav) { flex: 1 1 auto !important; min-width: 0; }
-.st-key-brand { gap: 0 !important; }
 .st-key-brand [data-testid="stPageLink-NavLink"] { padding: 0; background: none !important; }
 .st-key-brand [data-testid="stPageLink-NavLink"] p {
   font: 560 1.16rem/1 var(--font-display) !important; color: var(--text) !important; letter-spacing: -0.01em; white-space: nowrap;
 }
-.st-key-brand [data-testid="stPageLink-NavLink"]::before {
-  content: ""; width: 8px; height: 8px; border-radius: 50%; margin-right: 10px; flex: none;
-  background: var(--accent); box-shadow: 0 0 0 3px rgba(242, 201, 76, 0.16);
+/* logo: bear and bull locked in one circle; the SVG file plays one struggle on load,
+   hovering the brand replays a shorter one on the image */
+.st-key-brand { gap: 11px !important; flex-wrap: nowrap !important; }
+.st-key-brand_text { gap: 0 !important; }
+.st-key-brand .stHtml:has(.haa-mark) { line-height: 0; }
+.haa-mark { display: block; flex: none; width: 34px; height: 31px; }
+@keyframes haa-wrestle-again {
+  0% { transform: rotate(0deg); } 30% { transform: rotate(-16deg); } 55% { transform: rotate(9deg); }
+  78% { transform: rotate(-3deg); } 100% { transform: rotate(0deg); }
 }
-.tb-disclaimer { display: block; color: var(--dim); font-size: 0.69rem; letter-spacing: 0.01em; margin: 3px 0 0 18px; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .st-key-brand:hover .haa-mark { animation: haa-wrestle-again 1100ms cubic-bezier(0.45, 0, 0.2, 1) both; }
+}
+.tb-disclaimer { display: block; color: var(--dim); font-size: 0.69rem; letter-spacing: 0.01em; margin: 3px 0 0 0; white-space: nowrap; }
 
 /* tabs: a segmented row; the active tab sits in one soft capsule that slides between tabs */
 .st-key-nav { justify-content: center; position: relative; gap: 2px !important; min-width: 0; isolation: isolate; flex-wrap: nowrap !important; }
@@ -547,7 +555,11 @@ i.p { background: repeating-linear-gradient(135deg, rgba(242, 201, 76, 0.75) 0 4
   }
 }
 
-/* ---------- reading pages (Method, Origins): one centred column ~720 px ---------- */
+/* ---------- reading pages (Method): one centred column ~760 px ---------- */
+
+[data-testid="stMainBlockContainer"]:has(.reading-page) > [data-testid="stVerticalBlock"] > *:not(:has(> .st-key-topbar, > .st-key-hero)) {
+  max-width: calc(760px + 2 * var(--gutter));
+}
 
 [data-testid="stMainBlockContainer"]:has(.reading-page) [data-testid="stMarkdownContainer"],
 [data-testid="stMainBlockContainer"]:has(.reading-page) .section-rule,
@@ -566,3 +578,13 @@ table.haa-table.text th { text-align: left; }
 @media (max-width: 680px) {
   [data-testid="stPlotlyChart"] .modebar-container { display: none !important; }
 }
+
+/* ---------- holdings editor (Rebalance) ---------- */
+/* the floating grid toolbar stayed on screen after editing and covered the upload box;
+   rows can still be added with the empty row at the bottom of the grid */
+.st-key-holdings_editor [data-testid="stElementToolbar"] { display: none !important; }
+.st-key-holdings_editor [data-testid="stDataFrame"] canvas { cursor: text; }
+/* the cell editor: a visible accent caret and frame, so it is clear where the typing goes */
+#portal .gdg-input { caret-color: var(--accent) !important; color: var(--text) !important; font-variant-numeric: tabular-nums; }
+#portal .gdg-input::selection { background: rgba(242, 201, 76, 0.28); }
+#portal [class*="gdg-"]:has(> .gdg-clip-region) { box-shadow: 0 0 0 1.5px var(--accent), 0 8px 24px rgba(0, 0, 0, 0.45) !important; border-radius: 4px; }

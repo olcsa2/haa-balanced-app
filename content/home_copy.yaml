@@ -50,6 +50,7 @@ topbar:
 hero:
   kicker: "Prospectus baseline · backtest {period}"
   title: "HAA-Balanced"
+  subtitle: "Hybrid Asset Allocation, balanced version · Keller and Keuning (2023)"
   descriptor: "Each month-end the strategy holds the four offensive ETFs with the highest momentum score, 25% each. If TIP's momentum score is zero or less, it holds BIL or IEF instead."
   chart_label: "Growth of 1, log scale"
   legend_haa: "HAA (net)"

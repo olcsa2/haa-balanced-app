@@ -240,6 +240,13 @@ def _badge_should_pulse(params, use_latest):
     return matches and previous is not True
 
 
+# The mark: a bear (cool, ear, left) and a bull (accent, horn, right) locked
+# together in one circle, so neither side wins: the "Balanced" in the name.
+# On load the two struggle once and settle level; hovering the brand replays it.
+LOGO_IMG = ('<img class="haa-mark" src="app/static/logo.svg" width="34" height="31" '
+            'alt="HAA-Balanced logo: a bull and a bear locked together">')
+
+
 def topbar(pages, current, params, use_latest):
     """Sticky top bar on every page: wordmark (with the disclaimer under it), page tabs,
     the data snapshot pill and the baseline badge. Words come from content/home_copy.yaml.
@@ -253,9 +260,11 @@ def topbar(pages, current, params, use_latest):
     pill = (t["latest"] if use_latest else t["snapshot"]).format(date=f"{prices.index[-1]:%d %b %Y}")
     pulse = _badge_should_pulse(params, use_latest)
     with st.container(key="topbar", horizontal=True, vertical_alignment="center", gap="medium"):
-        with st.container(key="brand", width="content", gap=None):
-            st.page_link(pages[0], label=t["wordmark"])
-            st.html(f'<span class="tb-disclaimer">{html.escape(t["disclaimer"])}</span>')
+        with st.container(key="brand", horizontal=True, vertical_alignment="center", width="content", gap=None):
+            st.html(LOGO_IMG)       # an <img>: st.html strips inline SVG; the SVG file animates itself
+            with st.container(key="brand_text", width="content", gap=None):
+                st.page_link(pages[0], label=t["wordmark"])
+                st.html(f'<span class="tb-disclaimer">{html.escape(t["disclaimer"])}</span>')
         with st.container(key="nav", horizontal=True, vertical_alignment="center", gap=None):
             for page in pages:
                 with st.container(key=f"nav_{_slug(page)}", width="content"):
@@ -759,24 +768,26 @@ def canary_gauge(key, provisional, official, height=300):
 .wrap { display: grid; place-items: center; }
 svg { width: 100%; max-width: 340px; height: auto; display: block; }
 #needle { transform-origin: 160px 160px; transition: transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1); }
-.val { text-align: center; margin-top: -6px; }
+.val { text-align: center; margin-top: 2px; }
 .val .big { font-size: 40px; }
 .state { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { #needle { transition: none; } }
 </style></head><body><div class="wrap" role="img" aria-label="__ARIA__">
-<svg viewBox="0 0 320 175">
-  <path d="M 30 160 A 130 130 0 0 1 160 30" fill="none" stroke="rgba(63,182,168,0.55)" stroke-width="16"/>
-  <path d="M 160 30 A 130 130 0 0 1 290 160" fill="none" stroke="rgba(76,195,138,0.45)" stroke-width="16"/>
-  <line x1="160" y1="18" x2="160" y2="46" stroke="#edf1f4" stroke-width="2"/>
-  <text x="30" y="174" fill="#8d99a6" font-size="11" text-anchor="middle">__LOW__</text>
-  <text x="290" y="174" fill="#8d99a6" font-size="11" text-anchor="middle">__HIGH__</text>
-  <text x="96" y="62" fill="#3fb6a8" font-size="10.5" text-anchor="middle" letter-spacing="1.2">DEFENSIVE</text>
-  <text x="226" y="62" fill="#4cc38a" font-size="10.5" text-anchor="middle" letter-spacing="1.2">OFFENSIVE</text>
-  <g transform="rotate(__OFFICIAL__ 160 160)"><line x1="160" y1="22" x2="160" y2="40" stroke="#8d99a6" stroke-width="3"/></g>
+<svg viewBox="0 0 320 206">
+  <path d="M 30 160 A 130 130 0 0 1 160 30" fill="none" stroke="#3fb6a8" stroke-opacity="__DEF_OP__" stroke-width="12"/>
+  <path d="M 160 30 A 130 130 0 0 1 290 160" fill="none" stroke="#4cc38a" stroke-opacity="__OFF_OP__" stroke-width="12"/>
+  <line x1="160" y1="20" x2="160" y2="42" stroke="#edf1f4" stroke-width="2"/>
+  <text x="160" y="13" fill="#8d99a6" font-size="10.5" text-anchor="middle">0%</text>
+  <text x="30" y="182" fill="#8d99a6" font-size="11" text-anchor="middle">__LOW__</text>
+  <text x="290" y="182" fill="#8d99a6" font-size="11" text-anchor="middle">__HIGH__</text>
+  <text x="16" y="199" fill="__DEF_TXT__" font-size="10" font-weight="600" text-anchor="start" letter-spacing="1.4">DEFENSIVE</text>
+  <text x="304" y="199" fill="__OFF_TXT__" font-size="10" font-weight="600" text-anchor="end" letter-spacing="1.4">OFFENSIVE</text>
+  <g transform="rotate(__OFFICIAL__ 160 160)"><line x1="160" y1="22" x2="160" y2="40" stroke="#edf1f4" stroke-opacity="0.55" stroke-width="3"/></g>
   <g id="needle" style="transform: rotate(__START__deg)">
-    <line x1="160" y1="160" x2="160" y2="42" stroke="#f2c94c" stroke-width="3" stroke-linecap="round"/>
+    <line x1="160" y1="160" x2="160" y2="66" stroke="#0b0f14" stroke-width="6" stroke-linecap="round"/>
+    <line x1="160" y1="160" x2="160" y2="66" stroke="#f2c94c" stroke-width="2.5" stroke-linecap="round"/>
   </g>
-  <circle cx="160" cy="160" r="7" fill="#f2c94c"/>
+  <circle cx="160" cy="160" r="7" fill="#f2c94c" stroke="#0b0f14" stroke-width="2"/>
 </svg>
 <div class="val"><div class="big">__VALUE__</div>
 <span class="state" style="color:__COLOUR__; background:__BG__">__STATE__ if the month ended now</span></div>
@@ -793,6 +804,10 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
             .replace("__START__", f"{angle(start):.2f}")
             .replace("__END__", f"{angle(provisional):.2f}")
             .replace("__VALUE__", f"{provisional:+.2%}".replace("-", "−"))
+            .replace("__DEF_OP__", "0.25" if provisional > 0 else "0.85")
+            .replace("__OFF_OP__", "0.85" if provisional > 0 else "0.25")
+            .replace("__DEF_TXT__", "#5d6975" if provisional > 0 else "#3fb6a8")
+            .replace("__OFF_TXT__", "#4cc38a" if provisional > 0 else "#5d6975")
             .replace("__COLOUR__", colour)
             .replace("__BG__", "rgba(76,195,138,.12)" if provisional > 0 else "rgba(63,182,168,.14)")
             .replace("__STATE__", state))
