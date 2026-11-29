@@ -578,6 +578,13 @@ table.haa-table.text th { text-align: left; }
   [data-testid="stPlotlyChart"] .modebar-container { display: none !important; }
 }
 
+/* crisis labels on the Backtest growth chart: one row like the home page; on phones the
+   COVID and Rates windows are too close, so the COVID label (annotations 2 and 3) moves up a row */
+@media (max-width: 640px) {
+  .st-key-cum_chart g.annotation[data-index="2"] { transform: translateY(-15px); }
+  .st-key-cum_chart g.annotation[data-index="3"] path { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(2.05); }
+}
+
 /* ---------- holdings editor (Rebalance) ---------- */
 /* the floating grid toolbar stayed on screen after editing and covered the upload box;
    rows can still be added with the empty row at the bottom of the grid */

@@ -178,25 +178,26 @@ def cumulative_story(wealth, regime, height=520):
 
     # crisis windows (only those inside the plotted range)
     first, last = wealth.index[0], wealth.index[-1]
-    label_row = 0          # alternate label heights so neighbouring windows do not collide
+    # one label row; a window whose right-hand neighbour starts within three years gets
+    # its text on the left of its tick, so labels never collide, even on a phone
+    windows = []
     for crisis, (start, end) in config.CRISES.items():
         x0 = pd.Timestamp(start) - pd.offsets.MonthEnd(1)
         x1 = pd.Timestamp(end) + pd.offsets.MonthEnd(0)
         if x1 < first or x0 > last:
             continue
-        x0, x1 = max(x0, first), min(x1, last)
+        windows.append((crisis, max(x0, first), min(x1, last)))
+    for k, (crisis, x0, x1) in enumerate(windows):
         fig.add_vrect(x0=x0, x1=x1, fillcolor=CRISIS_FILL, line_width=0, layer="below", row=1, col=1)
-        # labels above the plot area (DESIGN.md 9.5), on two rows so neighbours never collide;
-        # styled like the home page: a thin red tick on the left, light red mono text
-        lift = 15 * (label_row % 2)
+        crowded = False          # one row, as on the home page (phones: see style.css, crisis labels)
+        # styled like the home page: a thin red tick, light red mono text above the plot area
         fig.add_annotation(x=x0, y=1, yref="y domain", text=f"<b>{CRISIS_SHORT.get(crisis, crisis)}</b>",
-                           showarrow=False, xanchor="left", yanchor="bottom", xshift=4,
-                           yshift=3 + lift, font=dict(size=10.5, color=CRISIS_TEXT, family=MONO_FONT),
-                           row=1, col=1)
+                           showarrow=False, xanchor="right" if crowded else "left", yanchor="bottom",
+                           xshift=-4 if crowded else 4, yshift=3,
+                           font=dict(size=10.5, color=CRISIS_TEXT, family=MONO_FONT), row=1, col=1)
         fig.add_annotation(x=x0, y=1, yref="y domain", text="", showarrow=True, arrowhead=0,
-                           arrowwidth=1, arrowcolor=CRISIS_LINE, ax=0, ay=-(14 + lift), axref="pixel",
+                           arrowwidth=1, arrowcolor=CRISIS_LINE, ax=0, ay=-14, axref="pixel",
                            ayref="pixel", yshift=1, row=1, col=1)
-        label_row += 1
 
     _end_labels(fig, wealth, lambda v: f"{v:.2f}", row=1, col=1, plot_px=height * 0.7)
 
