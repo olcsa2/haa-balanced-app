@@ -135,15 +135,15 @@
   font: 560 1.16rem/1 var(--font-display) !important; color: var(--text) !important; letter-spacing: -0.01em; white-space: nowrap;
 }
 /* logo: a gold bear and bull wrestling (static PNG with rounded corners) */
-.st-key-brand { gap: 12px !important; flex-wrap: nowrap !important; }
+.st-key-brand { gap: 14px !important; flex-wrap: nowrap !important; }
 .st-key-brand_text { gap: 0 !important; }
 .st-key-brand .stHtml:has(.haa-mark) { line-height: 0; }
-.haa-mark { display: block; flex: none; width: 40px; height: 40px; border-radius: 9px; }
-.st-key-brand [data-testid="stElementContainer"]:has(.haa-mark) { flex: 0 0 40px !important; width: 40px !important; min-width: 40px; }
+.haa-mark { display: block; flex: none; width: 54px; height: 54px; border-radius: 11px; }
+.st-key-brand [data-testid="stElementContainer"]:has(.haa-mark) { flex: 0 0 54px !important; width: 54px !important; min-width: 54px; }
 .st-key-brand > *:has(> .st-key-brand_text) { flex: 1 1 auto !important; min-width: 0; }
 @media (max-width: 640px) {
-  .haa-mark { width: 34px; height: 34px; }
-  .st-key-brand [data-testid="stElementContainer"]:has(.haa-mark) { flex-basis: 34px !important; width: 34px !important; min-width: 34px; }
+  .haa-mark { width: 44px; height: 44px; border-radius: 9px; }
+  .st-key-brand [data-testid="stElementContainer"]:has(.haa-mark) { flex-basis: 44px !important; width: 44px !important; min-width: 44px; }
   .st-key-brand { gap: 9px !important; }
 }
 .tb-disclaimer { display: block; color: var(--dim); font-size: 0.69rem; letter-spacing: 0.01em; margin: 3px 0 0 0; white-space: nowrap; }

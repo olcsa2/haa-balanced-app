@@ -241,7 +241,7 @@ def _badge_should_pulse(params, use_latest):
 
 
 # The logo: a gold bear and bull wrestling under a rising line (static PNG).
-LOGO_IMG = ('<img class="haa-mark" src="app/static/logo.png" width="40" height="40" '
+LOGO_IMG = ('<img class="haa-mark" src="app/static/logo.png" width="54" height="54" '
             'alt="HAA-Balanced logo: a bull and a bear wrestling">')
 
 
