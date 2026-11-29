@@ -91,27 +91,6 @@ def path(points):
     return "M" + " L".join(f"{_f(x)} {_f(y)}" for x, y in points)
 
 
-def underwater_path(points, values):
-    """SVG path that draws only the stretches below the previous peak.
-
-    A segment between two months is drawn only if at least one of them is below
-    its peak, so no line runs along the 0% edge while a portfolio sets new highs;
-    each fall is drawn from the last peak to the recovery.
-    """
-    runs, run = [], []
-    for i in range(len(values) - 1):
-        if values[i] < 0 or values[i + 1] < 0:
-            if not run:
-                run = [points[i]]
-            run.append(points[i + 1])
-        elif run:
-            runs.append(run)
-            run = []
-    if run:
-        runs.append(run)
-    return " ".join(path(r) for r in runs)
-
-
 def spread_labels(positions, min_gap, fixed=None):
     """Move label positions (0-100 %) apart so no two are closer than min_gap.
 
@@ -444,7 +423,7 @@ def drawdowns_frame(d, c):
         values = d["drawdown"][name]
         pts = [(_x(i, n), y(v)) for i, v in enumerate(values)]
         areas += (f'<path class="fill {css}" d="{path(pts)} L1000 0 L0 0 Z"/>'
-                  f'<path class="stroke {css}" d="{underwater_path(pts, values)}"/>')
+                  f'<path class="stroke {css}" d="{path(pts)}"/>')
     legend = "".join(f'<span><i class="sw {css}"></i>{esc(label)}</span>' for _, css, label in names)
     body = f"""
 <div class="panel">

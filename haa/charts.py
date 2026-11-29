@@ -63,11 +63,15 @@ REGIME_STYLE = {
     "defensive": (1.0, "rgba(63, 182, 168, 0.95)", "Fully defensive (canary)"),
 }
 
-CRISIS_SHORT = {
-    "GFC (partial): Aug 2008 - Mar 2009": "GFC",
-    "COVID: Feb - Apr 2020": "COVID",
-    "Inflation/rates: Jan - Dec 2022": "2022",
+CRISIS_SHORT = {          # the same labels as on the home page
+    "GFC (partial): Aug 2008 - Mar 2009": "GFC 2008",
+    "COVID: Feb - Apr 2020": "COVID 2020",
+    "Inflation/rates: Jan - Dec 2022": "Rates 2022",
 }
+CRISIS_FILL = "rgba(239, 107, 107, 0.08)"     # home page .band
+CRISIS_LINE = "rgba(239, 107, 107, 0.55)"     # home page .clabel border
+CRISIS_TEXT = "#f0a7a7"                       # home page .clabel text
+MONO_FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
 
 pio.templates["haa_dark"] = go.layout.Template(layout=go.Layout(
     font=dict(family=BODY_FONT, color=MUTED, size=12),
@@ -181,13 +185,17 @@ def cumulative_story(wealth, regime, height=520):
         if x1 < first or x0 > last:
             continue
         x0, x1 = max(x0, first), min(x1, last)
-        fig.add_vrect(x0=x0, x1=x1, fillcolor="rgba(237, 241, 244, 0.05)", line_width=0,
-                      layer="below", row=1, col=1)
-        # labels above the plot area (DESIGN.md 9.5), on two rows so neighbours never collide
-        fig.add_annotation(x=x0, y=1, yref="y domain", text=CRISIS_SHORT.get(crisis, crisis),
-                           showarrow=False, xanchor="left", yanchor="bottom", xshift=0,
-                           yshift=3 + 15 * (label_row % 2),
-                           font=dict(size=10.5, color=MUTED), row=1, col=1)
+        fig.add_vrect(x0=x0, x1=x1, fillcolor=CRISIS_FILL, line_width=0, layer="below", row=1, col=1)
+        # labels above the plot area (DESIGN.md 9.5), on two rows so neighbours never collide;
+        # styled like the home page: a thin red tick on the left, light red mono text
+        lift = 15 * (label_row % 2)
+        fig.add_annotation(x=x0, y=1, yref="y domain", text=f"<b>{CRISIS_SHORT.get(crisis, crisis)}</b>",
+                           showarrow=False, xanchor="left", yanchor="bottom", xshift=4,
+                           yshift=3 + lift, font=dict(size=10.5, color=CRISIS_TEXT, family=MONO_FONT),
+                           row=1, col=1)
+        fig.add_annotation(x=x0, y=1, yref="y domain", text="", showarrow=True, arrowhead=0,
+                           arrowwidth=1, arrowcolor=CRISIS_LINE, ax=0, ay=-(14 + lift), axref="pixel",
+                           ayref="pixel", yshift=1, row=1, col=1)
         label_row += 1
 
     _end_labels(fig, wealth, lambda v: f"{v:.2f}", row=1, col=1, plot_px=height * 0.7)

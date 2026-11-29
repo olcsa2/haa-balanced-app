@@ -153,11 +153,3 @@ def test_hero_running_metrics_end_on_table_1(built):
         assert all(v is None for v in run["cagr"][:12])
         assert all(a >= b for a, b in zip(run["mdd"], run["mdd"][1:]))
 
-
-def test_underwater_path_skips_flat_peaks():
-    from haa.landing import underwater_path
-    values = [0.0, -0.1, 0.0, 0.0, 0.0, -0.2, 0.0]
-    points = [(i, v) for i, v in enumerate(values)]
-    d = underwater_path(points, values)
-    assert d.count("M") == 2                     # two falls, nothing drawn along the peaks between them
-    assert "L3 " not in d and "M2 0.0 L3" not in d
