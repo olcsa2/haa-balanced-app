@@ -240,10 +240,8 @@ def _badge_should_pulse(params, use_latest):
     return matches and previous is not True
 
 
-# The mark: a bear (cool, left) and a bull (accent, right) wrestling, neither side
-# winning: the "Balanced" in the name. The SVG file plays the bout once on load;
-# hovering the brand gives the image a short shove.
-LOGO_IMG = ('<img class="haa-mark" src="app/static/logo.svg" width="64" height="34" '
+# The logo: a gold bear and bull wrestling under a rising line (static PNG).
+LOGO_IMG = ('<img class="haa-mark" src="app/static/logo.png" width="40" height="40" '
             'alt="HAA-Balanced logo: a bull and a bear wrestling">')
 
 
@@ -261,7 +259,7 @@ def topbar(pages, current, params, use_latest):
     pulse = _badge_should_pulse(params, use_latest)
     with st.container(key="topbar", horizontal=True, vertical_alignment="center", gap="medium"):
         with st.container(key="brand", horizontal=True, vertical_alignment="center", width="content", gap=None):
-            st.html(LOGO_IMG)       # an <img>: st.html strips inline SVG; the SVG file animates itself
+            st.html(LOGO_IMG)
             with st.container(key="brand_text", width="content", gap=None):
                 st.page_link(pages[0], label=t["wordmark"])
                 st.html(f'<span class="tb-disclaimer">{html.escape(t["disclaimer"])}</span>')

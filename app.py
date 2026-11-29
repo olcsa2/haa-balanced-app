@@ -8,7 +8,8 @@ import streamlit as st
 from haa import ui
 from haa.content import load_copy
 
-st.set_page_config(page_title="HAA-Balanced", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="HAA-Balanced", page_icon="static/logo.png", layout="wide",
+                   initial_sidebar_state="collapsed")
 ui.inject_css()
 
 # No sidebar: pages are switched with the tabs in the top bar (DESIGN.md 9.1).

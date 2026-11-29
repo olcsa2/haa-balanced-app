@@ -134,25 +134,17 @@
 .st-key-brand [data-testid="stPageLink-NavLink"] p {
   font: 560 1.16rem/1 var(--font-display) !important; color: var(--text) !important; letter-spacing: -0.01em; white-space: nowrap;
 }
-/* logo: a bear and a bull wrestling; the SVG file plays one bout on load,
-   hovering the brand gives the image a short shove */
-.st-key-brand { gap: 10px !important; flex-wrap: nowrap !important; }
+/* logo: a gold bear and bull wrestling (static PNG with rounded corners) */
+.st-key-brand { gap: 12px !important; flex-wrap: nowrap !important; }
 .st-key-brand_text { gap: 0 !important; }
 .st-key-brand .stHtml:has(.haa-mark) { line-height: 0; }
-.st-key-brand [data-testid="stElementContainer"]:has(.haa-mark) { flex: 0 0 64px !important; width: 64px !important; min-width: 64px; }
+.haa-mark { display: block; flex: none; width: 40px; height: 40px; border-radius: 9px; }
+.st-key-brand [data-testid="stElementContainer"]:has(.haa-mark) { flex: 0 0 40px !important; width: 40px !important; min-width: 40px; }
 .st-key-brand > *:has(> .st-key-brand_text) { flex: 1 1 auto !important; min-width: 0; }
 @media (max-width: 640px) {
-  .haa-mark { width: 52px; height: 28px; }
-  .st-key-brand [data-testid="stElementContainer"]:has(.haa-mark) { flex-basis: 52px !important; width: 52px !important; min-width: 52px; }
-  .st-key-brand { gap: 8px !important; }
-}
-.haa-mark { display: block; flex: none; width: 64px; height: 34px; }
-@keyframes haa-shove {
-  0% { transform: translateX(0); } 25% { transform: translateX(-1.5px) rotate(-1.5deg); }
-  50% { transform: translateX(1.5px) rotate(1deg); } 75% { transform: translateX(-0.8px); } 100% { transform: translateX(0); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .st-key-brand:hover .haa-mark { animation: haa-shove 700ms cubic-bezier(0.45, 0, 0.25, 1) both; }
+  .haa-mark { width: 34px; height: 34px; }
+  .st-key-brand [data-testid="stElementContainer"]:has(.haa-mark) { flex-basis: 34px !important; width: 34px !important; min-width: 34px; }
+  .st-key-brand { gap: 9px !important; }
 }
 .tb-disclaimer { display: block; color: var(--dim); font-size: 0.69rem; letter-spacing: 0.01em; margin: 3px 0 0 0; white-space: nowrap; }
 
