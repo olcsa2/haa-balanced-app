@@ -24,6 +24,8 @@ import json
 import math
 import re
 
+import pandas as pd
+
 from haa import config
 from haa.content import load_copy
 from haa.metrics import calc_metrics, daily_drawdown_table, metrics_table, regime_series, turnover_stats
@@ -33,7 +35,7 @@ FRAME_CSS = ASSETS / "home_frames.css"
 FRAME_JS = ASSETS / "home_frames.js"
 
 # Fixed frame heights in pixels (the chart frames never resize)
-HEIGHTS = {"drawdowns": 470, "allocation": 640, "ranking": 600, "tree": 380, "race": 500}
+HEIGHTS = {"drawdowns": 470, "allocation": 600, "ranking": 600, "tree": 380, "race": 500}
 
 CRISIS_LABELS = {
     "GFC (partial): Aug 2008 - Mar 2009": "GFC 2008",
@@ -219,6 +221,32 @@ def ranking_months(result, count=5):
     return months
 
 
+def allocation_data(result, months=None):
+    """The inputs of the allocation chart (TIP momentum, canary months, holdings, asset groups)
+    for any backtest result, so the Backtest page can show the home page's chart for its settings."""
+    months = result.returns.index if months is None else months
+    regime = regime_series(result).loc[months]
+    weights = result.executed_weights.loc[months]
+    tip = [float(v) for v in regime["tip_momentum"]]
+    return {
+        "months": [m.strftime("%Y-%m") for m in months],
+        "labels": [month_label(months[0] - pd.offsets.MonthEnd(1))] + [month_label(m) for m in months],
+        "n_months": len(months),
+        "tip": tip,
+        "tip_nonpositive": [i for i, v in enumerate(tip) if v <= 0],
+        "state": list(regime["state"]),
+        "holdings": [{t: round(float(w), 4) for t, w in row.items() if w > 1e-9} for _, row in weights.iterrows()],
+        "groups": [{"key": key, "colour": colour, "w": [float(weights.loc[m, tickers].sum()) for m in months]}
+                   for key, tickers, colour in ASSET_GROUPS],
+    }
+
+
+def allocation_chart(result, months=None, copy=None):
+    """The allocation frame (HTML document) for any backtest result."""
+    c = copy or load_copy()
+    return allocation_frame(allocation_data(result, months), c)
+
+
 def landing_data(base, prices, race_returns, race_turnover, after):
     """All numbers the home page shows, as plain Python values (JSON-ready).
 
@@ -337,6 +365,23 @@ def _svg(content, css="layer"):
     return f'<svg class="{css}" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">{content}</svg>'
 
 
+def tribute_html(t):
+    """The Warren Buffett tribute shown once per browser session before the hero playback.
+    Hidden by default; the script opens it, and the playback waits until it is closed."""
+    return f"""<div class="tribute" id="tribute" role="dialog" aria-modal="true" aria-labelledby="tribute-name" hidden>
+  <div class="t-card">
+    <p class="t-over">{esc(t['overline'])}</p>
+    <h2 class="t-name" id="tribute-name">{esc(t['name'])}</h2>
+    <p class="t-role">{esc(t['role'])}</p>
+    <p class="t-body">{esc(t['body'])}</p>
+    <blockquote class="t-quote"><p>“{esc(t['quote'])}”</p><cite>{esc(t['quote_source'])}</cite></blockquote>
+    <p class="t-note">{esc(t['note'])}</p>
+    <div class="t-foot"><span class="t-src">{esc(t['sources'])}</span>
+      <button class="t-go" id="tribute-go" type="button">{esc(t['button'])} <span aria-hidden="true">→</span></button></div>
+  </div>
+</div>"""
+
+
 def hero_frame(d, c):
     """The hero: static title and line, then the history playback of the growth-of-1 chart."""
     h, k, n = c["hero"], d["kpis"], d["n_months"]
@@ -366,7 +411,7 @@ def hero_frame(d, c):
             + kpi("mdd", h["kpi_mdd"], pct(k["mdd"]["haa"]), compare(pct(k["mdd"]["b6040"]), pct(k["mdd"]["spy"]))))
     caption = h["kpi_caption"].format(start=d["labels"][1], end=f'<span id="kpi-to">{esc(d["labels"][-1])}</span>')
     kpis = f'<div class="kpis"><p class="kcap">{caption}</p><div class="krow">{kpis}</div></div>'
-    final = f"{d['labels'][-1]} · ×{w[config.HAA_NET][-1]:.2f}"
+    final = f"HAA ×{w[config.HAA_NET][-1]:.2f}"          # like the end labels of SPY and 60/40
     body = f"""
 <main class="hero">
   <header class="hero-top">
@@ -395,7 +440,8 @@ def hero_frame(d, c):
   </section>
   <footer class="foot"><button class="replay" id="replay" type="button">{esc(h['replay'])}</button>
     <span class="next">{esc(h['next'])} ↓</span></footer>
-</main>"""
+</main>
+{tribute_html(c["tribute"])}"""
     run = d["running"]
     crisis_months = sorted({i for c in d["crises"] for i in range(c["a"], c["b"] + 1)})
     data = {"haa": w[config.HAA_NET], "labels": d["labels"], "n": n, "lo": lo, "hi": hi,
@@ -422,8 +468,7 @@ def drawdowns_frame(d, c):
     for name, css, _ in names:
         values = d["drawdown"][name]
         pts = [(_x(i, n), y(v)) for i, v in enumerate(values)]
-        areas += (f'<path class="fill {css}" d="{path(pts)} L1000 0 L0 0 Z"/>'
-                  f'<path class="stroke {css}" d="{path(pts)}"/>')
+        areas += f'<path class="stroke {css}" d="{path(pts)}"/>'      # lines only, as on the Backtest page
     legend = "".join(f'<span><i class="sw {css}"></i>{esc(label)}</span>' for _, css, label in names)
     body = f"""
 <div class="panel">
@@ -462,12 +507,11 @@ def allocation_frame(d, c):
         areas += f'<path class="area" style="fill:{g["colour"]}" d="{path(top + bottom)} Z"/>'
         below = above
     legend = "".join(f'<span><i class="sw box" style="background:{g["colour"]}"></i>{esc(t[g["key"]])}</span>' for g in d["groups"])
-    last = n - 1
     body = f"""
 <div class="panel">
   <div class="readout-box" id="readout" aria-live="polite"><b id="r-month">{esc(d['labels'][-1])}</b>
     <span id="r-tip"></span><span id="r-state"></span><div class="r-weights" id="r-weights"></div></div>
-  <div class="charts" id="charts">
+  <div class="charts" id="charts" tabindex="0" aria-label="{esc(t['hint'])}">
     <div class="sub">{esc(t['tip_label'])}</div>
     <div class="plot tip-plot">{_svg(tip_svg)}<div class="ticks">{tip_ticks}</div></div>
     <div class="sub">{esc(t['canary_label'])}</div>
@@ -476,9 +520,7 @@ def allocation_frame(d, c):
     <div class="plot area-plot">{_svg(areas)}{_years(d['months'], n)}</div>
     <div class="cursor-wrap" aria-hidden="true"><i class="cursor" id="cursor"></i></div>
   </div>
-  <div class="scrub"><label for="scrub">{esc(t['scrub_label'])}</label>
-    <input id="scrub" type="range" min="0" max="{last}" value="{last}" step="1"><span class="hint">{esc(t['hint'])}</span></div>
-  <div class="legend below">{legend}</div>
+  <div class="legend below">{legend}<span class="hint">{esc(t['hint'])}</span></div>
 </div>"""
     data = {"labels": d["labels"][1:], "tip": tip, "holdings": d["holdings"], "state": d["state"], "n": n,
             "text": {"tip": t["readout_tip"], "def": t["readout_defensive"], "off": t["readout_offensive"]}}

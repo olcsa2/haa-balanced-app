@@ -40,14 +40,7 @@ SERIES_COLORS = {
 }
 SHORT_NAMES = {config.HAA_NET: "HAA", config.BENCH_6040: "60/40", config.BENCH_SPY: "SPY"}
 
-# Asset groups: equities in cool blues, real assets in earth tones,
-# Treasuries in teals close to the shelter colour, cash in neutral grey.
-ASSET_GROUPS = [
-    ("Cash", ["BIL"]),
-    ("Treasuries", ["IEF", "TLT"]),
-    ("Real assets", ["DBC", "VNQ"]),
-    ("Equities", ["SPY", "IWM", "VEA", "VWO"]),
-]
+# Per-ETF colours (Live page weight bars): equities blue, real assets earth, Treasuries teal, cash grey.
 ASSET_COLORS = {
     "BIL": "#6b7680",
     "IEF": "#3fb6a8", "TLT": "#2b8a80",
@@ -241,75 +234,10 @@ def drawdown_chart(wealth, label):
     fig = go.Figure()
     for name in _ordered(list(drawdown.columns)):
         trace = _line(name, drawdown.index, drawdown[name])
-        if name == config.HAA_NET:
-            trace.update(fill="tozeroy", fillcolor="rgba(242, 201, 76, 0.08)")
-        fig.add_trace(trace)
+        fig.add_trace(trace)          # lines only, no fill (same as the home page)
     fig.update_layout(height=360, showlegend=False, margin=dict(l=8, r=8, t=12, b=8))
     fig.update_yaxes(tickformat=".0%", title_text=f"Drawdown ({label})")
     fig.update_xaxes(showgrid=False)
-    return fig
-
-
-GROUP_COLORS = {
-    "Cash": "#6b7680",
-    "Treasuries": "#3fb6a8",
-    "Real assets": "#b08f6f",
-    "Equities": "#6f9ad3",
-}
-
-
-def weights_area(executed_weights, regime):
-    """Stacked weights held each month by asset group (cash, Treasuries, real assets,
-    equities). The hover lists the month's individual holdings and the TIP momentum."""
-    fig = go.Figure()
-    for group, tickers in ASSET_GROUPS:
-        present = [t for t in tickers if t in executed_weights]
-        group_weight = executed_weights[present].sum(axis=1)
-        if not (group_weight > 1e-9).any():
-            continue
-        fig.add_trace(go.Scatter(
-            x=executed_weights.index, y=group_weight, name=f"{group} ({', '.join(present)})",
-            mode="lines", stackgroup="w", line=dict(width=0, shape="hv"),
-            fillcolor=GROUP_COLORS[group], hoverinfo="skip",
-        ))
-
-    # one invisible trace carries the hover text for each month
-    hover = []
-    for month in executed_weights.index:
-        held = executed_weights.loc[month]
-        parts = []
-        for ticker in held.index:
-            if held[ticker] > 1e-9:
-                parts.append(f"{ticker} {held[ticker]:.0%}")
-        state = ""
-        if month in regime.index:
-            state = (f"<br>{REGIME_STYLE[regime.loc[month, 'state']][2]} · "
-                     f"TIP momentum {regime.loc[month, 'tip_momentum']:+.2%}")
-        hover.append(f"<b>{month:%b %Y}</b><br>" + " · ".join(parts) + state)
-    fig.add_trace(go.Scatter(x=executed_weights.index, y=[1.0] * len(executed_weights),
-                             mode="lines", line=dict(width=0), hovertext=hover,
-                             hoverinfo="text", showlegend=False))
-
-    fig.update_layout(height=360, hovermode="x", margin=dict(l=8, r=8, t=40, b=8),
-                      legend=dict(orientation="h", y=1.02, yanchor="bottom", font=dict(size=11.5)))
-    fig.update_yaxes(tickformat=".0%", range=[0, 1])
-    fig.update_xaxes(showgrid=False)
-    return fig
-
-
-def weights_chart(executed_weights):
-    """Stacked area of the weights held each month (only ETFs held at least once)."""
-    fig = go.Figure()
-    for ticker in executed_weights.columns:
-        if not (executed_weights[ticker] > 1e-9).any():
-            continue
-        fig.add_trace(go.Scatter(
-            x=executed_weights.index, y=executed_weights[ticker], name=ticker,
-            mode="lines", stackgroup="one", line=dict(width=0, shape="hv"),
-            fillcolor=ASSET_COLORS.get(ticker), marker=dict(color=ASSET_COLORS.get(ticker)),
-        ))
-    fig.update_layout(title="Portfolio weights held each month", **LAYOUT)
-    fig.update_yaxes(tickformat=".0%", range=[0, 1])
     return fig
 
 

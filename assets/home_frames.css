@@ -54,11 +54,9 @@ button { font-family: var(--body); }
 .endlab { position: absolute; left: 100%; margin-left: 12px; transform: translateY(-50%); font: 600 12px/1 var(--mono); white-space: nowrap; }
 
 /* drawdowns */
-/* only HAA is filled; the benchmarks are thin lines, so the three never mix into a grey mass */
-.fill.spy, .fill.b6040 { fill: none; }
 .stroke.spy { stroke: var(--warm); stroke-width: 1.2; opacity: 0.85; }
 .stroke.b6040 { stroke: var(--cool); stroke-width: 1.2; opacity: 0.9; }
-.fill.haa { fill: rgba(242, 201, 76, 0.16); }
+
 .grid.zero { stroke: var(--line-strong); } .stroke.haa { stroke: var(--accent); stroke-width: 2; }
 
 /* reveal once, when the frame first enters the view; it never replays or hides */
@@ -98,10 +96,9 @@ button { font-family: var(--body); }
 .cursor-wrap { position: absolute; left: 46px; right: 0; top: 0; bottom: 26px; pointer-events: none; }
 .cursor { position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: rgba(237, 241, 244, 0.6);
           transform: translateX(var(--cx, 100%)); transition: transform 150ms var(--move); }
-.scrub { flex: none; display: flex; align-items: center; gap: 12px; height: 40px; margin-left: 46px; }
-.scrub label { font: 600 10.5px/1 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-.scrub input { flex: 1; accent-color: var(--accent); height: 18px; }
-.scrub .hint { font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+.legend .hint { margin-left: auto; font-size: 11.5px; color: var(--dim); }
+.charts { cursor: crosshair; touch-action: pan-y; }
+.charts:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .legend.below { margin-left: 46px; }
 .motion .charts { clip-path: inset(-6px 100% -6px -6px); transition: clip-path 900ms var(--move); }
 .motion.in .charts { clip-path: inset(-6px -6px -6px -6px); }
@@ -136,7 +133,7 @@ button { font-family: var(--body); }
         border-radius: 999px; padding: 9px 13px; cursor: pointer; transition: color 150ms, border-color 150ms, background-color 150ms; }
 .step:hover { color: var(--text); border-color: var(--muted); }
 .step.on { color: #17130a; background: var(--accent); border-color: var(--accent); }
-.step:focus-visible, .replay:focus-visible, .skip:focus-visible, .scrub input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.step:focus-visible, .replay:focus-visible, .skip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* family tree */
 .tree { display: block; width: 100%; max-width: 960px; height: auto; margin: 0 auto; }
@@ -178,7 +175,6 @@ button { font-family: var(--body); }
 .series .spy { stroke: var(--warm); stroke-width: 1.2; opacity: 0.75; }
 .series .b6040 { stroke: var(--cool); stroke-width: 1.2; opacity: 0.8; }
 .series .haa { stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; }
-.series path.fill { stroke: none; }   /* fills never carry the series stroke (it drew a line along 0%) */
 .lines { position: absolute; inset: 0; }
 .pen { position: absolute; left: var(--x); top: var(--y); width: 0; height: 0; z-index: 2; }
 .pen .dot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--accent);
@@ -231,14 +227,14 @@ button { font-family: var(--body); }
   .hero .plot { margin: 34px 128px 24px 36px; }
   .readout { font-size: 10.5px; padding: 3px 5px; }
   .plot { margin-left: 36px; }
-  .sub, .scrub, .legend.below, .foot { margin-left: 36px; }
+  .sub, .legend.below, .foot { margin-left: 36px; }
   .cursor-wrap { left: 36px; }
   .readout { font-size: 11px; }
   .plot.ends-right { margin-right: 112px; }
   .readout-box { height: 128px; grid-template-columns: auto 1fr; }
   #r-state { grid-column: 1 / -1; }
   .r-weights { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .scrub .hint { display: none; }
+  .legend .hint { display: none; }
   .f-ranking .panel { --rh: 40px; }
   .row { grid-template-columns: 40px 1fr 56px 84px; gap: 8px; }
   .row .tag { font-size: 10px; }
@@ -248,4 +244,40 @@ button { font-family: var(--body); }
 @media (max-width: 640px) and (max-height: 720px) { .desc { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- tribute (once per session, before the hero playback) ---------- */
+.tribute { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px;
+           background: rgba(6, 9, 13, 0.74); backdrop-filter: blur(10px) saturate(120%); -webkit-backdrop-filter: blur(10px) saturate(120%); }
+.tribute[hidden] { display: none; }
+.t-card { position: relative; width: min(560px, 100%); max-height: calc(100% - 8px); overflow: auto;
+          padding: 30px 34px 26px; border-radius: 18px; background: linear-gradient(180deg, #151b24, #10151c);
+          border: 1px solid var(--line-strong); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); }
+.t-card::before { content: ""; position: absolute; left: 34px; right: 34px; top: 0; height: 1px;
+                  background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+.t-over { margin: 0; font: 600 10.5px/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.t-name { margin: 12px 0 0; font: 500 clamp(32px, 4.2vw, 44px)/1.05 var(--display); color: var(--text); letter-spacing: -0.01em; }
+.t-role { margin: 8px 0 0; font: 500 12px/1.3 var(--mono); color: var(--muted); }
+.t-body, .t-note { margin: 16px 0 0; font: 400 15px/1.6 var(--body); color: #c9d1d9; }
+.t-note { color: var(--muted); font-size: 14px; }
+.t-quote { margin: 20px 0 0; padding: 2px 0 2px 16px; border-left: 2px solid var(--accent); }
+.t-quote p { margin: 0; font: 400 italic clamp(18px, 2vw, 21px)/1.4 var(--display); color: var(--text); }
+.t-quote cite { display: block; margin-top: 6px; font: 400 11.5px/1.3 var(--body); font-style: normal; color: var(--dim); }
+.t-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px;
+          padding-top: 16px; border-top: 1px solid var(--line); }
+.t-src { font: 400 11px/1.4 var(--body); color: var(--dim); }
+.t-go { flex: none; appearance: none; border: 0; cursor: pointer; padding: 10px 18px; border-radius: 999px;
+        background: var(--accent); color: #12161c; font: 600 14px/1 var(--body); letter-spacing: 0.01em;
+        transition: transform 180ms var(--arrive), box-shadow 180ms var(--arrive); }
+.t-go:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(242, 201, 76, 0.25); }
+.t-go:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.motion .tribute { opacity: 0; transition: opacity 450ms var(--arrive); }
+.motion .tribute .t-card { transform: translateY(14px) scale(0.985); transition: transform 600ms var(--arrive); }
+.motion .tribute.open { opacity: 1; }
+.motion .tribute.open .t-card { transform: none; }
+.motion .tribute.closing { opacity: 0; transition-duration: 380ms; }
+.motion .tribute.closing .t-card { transform: translateY(-8px) scale(0.99); transition-duration: 380ms; }
+@media (max-width: 640px) {
+  .t-card { padding: 24px 20px 20px; } .t-card::before { left: 20px; right: 20px; }
+  .t-foot { flex-direction: column; align-items: stretch; } .t-go { text-align: center; }
 }

@@ -65,6 +65,17 @@ hero:
   skip: "Skip"
   next: "Details below"
 
+tribute:
+  overline: "A tribute"
+  name: "Warren Buffett"
+  role: "Berkshire Hathaway, 1965 – 2025"
+  body: "In 1965 he took control of a struggling textile maker and over sixty years built it into one of the largest companies in the world. He stepped down as chief executive at the end of 2025 and remains chairman."
+  note: "Buffett argued against timing the market, which this strategy does by rule. We dedicate the project to him for his shareholder letters, which taught generations of investors to read the numbers themselves."
+  quote: "Be fearful when others are greedy, and greedy when others are fearful."
+  quote_source: "Paraphrasing his 1986 letter to Berkshire Hathaway shareholders"
+  sources: "Sources: NPR, 1 January 2026; PBS NewsHour, May 2025."
+  button: "Continue"
+
 drawdowns:
   number: "01"
   title: "Drawdowns in three crises"
@@ -92,8 +103,7 @@ allocation:
   readout_tip: "TIP momentum at the previous month-end {value}"
   readout_defensive: "Canary rule active: defensive assets only"
   readout_offensive: "Canary rule not active"
-  scrub_label: "Month"
-  hint: "Drag the slider or point at the chart to read a month."
+  hint: "Point at the chart (or tap it) to read a month; arrow keys step through months."
 
 ranking:
   number: "03"

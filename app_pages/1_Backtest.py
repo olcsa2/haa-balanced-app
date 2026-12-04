@@ -4,6 +4,7 @@ drawdowns, holdings, crisis cards, turnover and costs."""
 import streamlit as st
 
 from haa import charts, config, ui
+from haa.landing import HEIGHTS as landing_heights, allocation_chart
 from haa.metrics import (RELATIVE_ROWS, cost_table, crisis_table, daily_drawdown_table,
                          display_daily_wealth, display_monthly_wealth, fmt, metrics_table,
                          regime_series, turnover_stats)
@@ -107,10 +108,10 @@ st.html('<p class="footnote">Max drawdown with month-end vs daily data. The dail
         "deeper, more realistic loss.</p>")
 
 # ---------- holdings ----------
-ui.section("Holdings", "Weights held each month, grouped by asset class. Hover for the month's "
-                       "holdings and the TIP momentum behind them.")
-st.plotly_chart(charts.weights_area(result.executed_weights.loc[returns.index], regime),
-                theme=None, config=charts.PLAIN_CONFIG)
+ui.section("Holdings", "Weights held each month, grouped by asset class, with the TIP momentum behind "
+                       "them. Point at the chart to read a month.")
+# the same chart as on the home page, built for the current settings
+st.iframe(allocation_chart(result, returns.index), height=landing_heights["allocation"])
 
 # ---------- crisis cards ----------
 ui.section("Crisis periods", "Net of costs, month-end data. The backtest starts in Aug 2008, so the "

@@ -153,3 +153,22 @@ def test_hero_running_metrics_end_on_table_1(built):
         assert all(v is None for v in run["cagr"][:12])
         assert all(a >= b for a, b in zip(run["mdd"], run["mdd"][1:]))
 
+
+
+def test_backtest_allocation_chart_matches_the_home_page(built):
+    """The Backtest page builds the home page's allocation chart from any result; for the
+    baseline its inputs must equal the home page's."""
+    from haa.landing import allocation_data
+    base, _, data, _ = built
+    alloc = allocation_data(base)
+    for key in ("months", "labels", "n_months", "tip", "tip_nonpositive", "state", "holdings"):
+        assert alloc[key] == data[key], key
+    assert [g["w"] for g in alloc["groups"]] == [g["w"] for g in data["groups"]]
+
+
+def test_tribute_and_lines_only_drawdowns(built):
+    _, _, _, parts = built
+    assert 'id="tribute"' in parts["hero"] and "hidden>" in parts["hero"].split('id="tribute"')[1][:120]
+    assert 'class="fill' not in parts["drawdowns"]           # lines only, like the Backtest page
+    assert 'id="scrub"' not in parts["allocation"]           # no slider; hover, tap or arrow keys
+    assert ">HAA ×" in parts["hero"]                          # the end label names the strategy

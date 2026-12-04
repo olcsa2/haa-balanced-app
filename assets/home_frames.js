@@ -1,7 +1,7 @@
 /* Motion and interaction of the home-page frames (DESIGN.md 10.2-10.6).
    DATA is set by haa/landing.py. The HTML is already in its final state; this
    script only animates towards it (html.motion is set only when motion is allowed)
-   and handles the scrubber and the ranking buttons. Nothing here changes the
+   and handles the allocation readout and the ranking buttons. Nothing here changes the
    size of the frame or of any box. */
 (function () {
 "use strict";
@@ -125,18 +125,45 @@ function hero() {
 
   $("skip").addEventListener("click", finish);
   $("replay").addEventListener("click", () => play(FULL_MS));
+  const tributeClosed = tribute();                 // the playback starts only after the tribute is closed
   if (!motion) { root.classList.add("done"); $("replay").hidden = true; return; }
   let seen = false;
   try { seen = sessionStorage.getItem("haa-playback") === "1"; sessionStorage.setItem("haa-playback", "1"); } catch (e) {}
   // the start state is shown at once; the movement waits for the fonts plus a short beat
   const fonts = (document.fonts && document.fonts.ready) || Promise.resolve();
-  play(seen ? REPEAT_MS : FULL_MS, fonts.then(() => new Promise(r => setTimeout(r, 450))));
+  play(seen ? REPEAT_MS : FULL_MS, Promise.all([fonts, tributeClosed]).then(() => new Promise(r => setTimeout(r, 450))));
   window.addEventListener("resize", () => { if (!root.classList.contains("playing")) finish(); });
 }
 
-// ---------- allocation: scrubber and readout ----------
+// ---------- tribute: shown once per browser session, before the hero playback ----------
+function tribute() {
+  const box = $("tribute"), go = $("tribute-go");
+  if (!box) return Promise.resolve();
+  let seen = false;
+  try { seen = sessionStorage.getItem("haa-tribute") === "1"; } catch (e) {}
+  if (seen) return Promise.resolve();
+  return new Promise(resolve => {
+    box.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add("open")));
+    setTimeout(() => go.focus({ preventScroll: true }), 60);
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      try { sessionStorage.setItem("haa-tribute", "1"); } catch (e) {}
+      box.classList.add("closing");
+      setTimeout(() => { box.hidden = true; box.classList.remove("open", "closing"); resolve(); }, motion ? 380 : 0);
+    };
+    go.addEventListener("click", close);
+    box.addEventListener("keydown", e => { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); close(); } });
+    box.addEventListener("click", e => { if (e.target === box) close(); });   // a click on the backdrop also continues
+  });
+}
+
+// ---------- allocation: point at the chart to read a month ----------
 function allocation() {
-  const n = DATA.n, scrub = $("scrub"), cursor = $("cursor"), charts = $("charts");
+  const n = DATA.n, cursor = $("cursor"), charts = $("charts");
+  let current = n - 1;
   const tickers = ["SPY", "IWM", "VEA", "VWO", "VNQ", "DBC", "IEF", "TLT", "BIL"];
   const colours = { SPY: "#5f8fcc", IWM: "#5f8fcc", VEA: "#5f8fcc", VWO: "#5f8fcc", VNQ: "#a98463", DBC: "#a98463",
                     IEF: "#3fb6a8", TLT: "#3fb6a8", BIL: "#6b7680" };
@@ -159,14 +186,20 @@ function allocation() {
     });
     const wrap = cursor.parentElement;
     cursor.style.setProperty("--cx", ((i + 0.5) / n * wrap.clientWidth).toFixed(1) + "px");
-    if (+scrub.value !== i) scrub.value = i;
+    current = i;
   }
-  scrub.addEventListener("input", () => show(+scrub.value));
-  charts.addEventListener("pointermove", e => {
+  // mouse hover, touch (tap or drag) and the arrow keys all move the month
+  const fromPointer = e => {
     const r = cursor.parentElement.getBoundingClientRect();
     if (e.clientX >= r.left && e.clientX <= r.right) show(Math.floor((e.clientX - r.left) / r.width * n));
+  };
+  charts.addEventListener("pointermove", fromPointer);
+  charts.addEventListener("pointerdown", fromPointer);
+  charts.addEventListener("keydown", e => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, Home: -n, End: n }[e.key];
+    if (step) { e.preventDefault(); show(current + step); }
   });
-  window.addEventListener("resize", () => show(+scrub.value));
+  window.addEventListener("resize", () => show(current));
   show(n - 1);
   revealOnce();
 }
