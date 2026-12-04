@@ -1,1 +1,1 @@
-"""HAA-Balanced backtest engine, ported from HAA_simple.ipynb."""
+"""HAA-Balanced backtest engine, ported from GroupDD_HAA-Balanced_Notebook.ipynb."""

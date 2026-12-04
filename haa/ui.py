@@ -19,7 +19,7 @@ from haa.core import REBALANCE_MONTHS, Params, run_backtest
 from haa.data import last_trading_day_of_month, load_snapshot, refresh_with_live
 
 DISCLAIMER = "Educational backtest. Not investment advice."
-NOTEBOOK_URL = "https://github.com/olcsa2/haa-balanced-app/blob/main/HAA_simple.ipynb"
+NOTEBOOK_URL = "https://github.com/olcsa2/haa-balanced-app/blob/main/GroupDD_HAA-Balanced_Notebook.ipynb"
 REPO_URL = "https://github.com/olcsa2/haa-balanced-app"
 STYLE_FILE = Path(__file__).resolve().parent.parent / "assets" / "style.css"
 

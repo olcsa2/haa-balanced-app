@@ -1,4 +1,4 @@
-"""Paste this into a NEW cell at the end of HAA_simple.ipynb in Colab, after
+"""Paste this into a NEW cell at the end of GroupDD_HAA-Balanced_Notebook.ipynb in Colab, after
 "Restart session and run all". Do not save it into the notebook.
 
 It prints the notebook's numbers, rounded to the displayed precision, in the
@@ -59,7 +59,7 @@ for _name in daily_wealth.columns:
     }
 
 _export = {
-    "_how_to_fill": "Exported from the final Colab run of HAA_simple.ipynb.",
+    "_how_to_fill": "Exported from the final Colab run of GroupDD_HAA-Balanced_Notebook.ipynb.",
     "backtest_period": {
         "first_month": idx[0].strftime("%Y-%m"),
         "last_month": idx[-1].strftime("%Y-%m"),

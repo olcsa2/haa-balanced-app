@@ -4,20 +4,20 @@ This file is the build guide for Claude Code. Read it fully before planning. Wor
 
 ## 1. Context
 
-- University group assignment (2270 Financial Modeling, Nova SBE). Main deliverables: a ≤7-page investor prospectus (PDF) and a Jupyter notebook `HAA_simple.ipynb` that runs in a fresh Google Colab session.
+- University group assignment (2270 Financial Modeling, Nova SBE). Main deliverables: a ≤7-page investor prospectus (PDF) and a Jupyter notebook `GroupDD_HAA-Balanced_Notebook.ipynb` that runs in a fresh Google Colab session.
 - This repo is the optional app (worth +2 marks). Requirements from the assignment:
   - an app around the same strategy, where the user can change a meaningful assumption and see the resulting performance and benchmark comparison;
   - calculations consistent with the notebook;
   - deployed on Streamlit Community Cloud, with source code, dependencies and run instructions in this public GitHub repo;
   - graders must be able to open both links.
-- Strategy: HAA-Balanced (Keller & Keuning 2023, SSRN 4346906). The notebook in this folder (`HAA_simple.ipynb`) is the reference implementation. Read it before writing any code.
+- Strategy: HAA-Balanced (Keller & Keuning 2023, SSRN 4346906). The notebook in this folder (`GroupDD_HAA-Balanced_Notebook.ipynb`) is the reference implementation. Read it before writing any code.
 - Audience of the app: graders (finance lecturers) and a prospective investor. They are not developers. The UI must be clear and the numbers must be right.
 
 ## 2. Hard rules
 
 1. **Do not change the strategy.** Momentum = mean of 1, 3, 6, 12-month returns on month-end adjusted closes. Canary TIP: if its momentum is ≤ 0, 100% goes to the better of BIL and IEF. Otherwise the top 4 of SPY, IWM, VEA, VWO, VNQ, DBC, IEF, TLT get 25% each, and any of them with momentum ≤ 0 has its 25% replaced by the better of BIL and IEF. Weights decided at month-end t earn the returns of month t+1 (`shift(1)`).
 2. **Parity with the notebook.** With the baseline parameters (Section 5) the app must reproduce the notebook's Table 1, Table 2, the cost table, the crisis table and the daily-drawdown table to the displayed precision. A test enforces this (Section 9). If parity fails, stop and report why. Do not "fix" numbers.
-3. **The notebook stays standalone.** Do not make `HAA_simple.ipynb` import from this repo. Do not edit the notebook unless I ask.
+3. **The notebook stays standalone.** Do not make `GroupDD_HAA-Balanced_Notebook.ipynb` import from this repo. Do not edit the notebook unless I ask.
 4. **No secrets in git.** API keys go only in `.streamlit/secrets.toml` (git-ignored), Streamlit Cloud secrets or GitHub Actions secrets. Add `.streamlit/secrets.toml` to `.gitignore` before the first commit. Commit `.streamlit/secrets.toml.example` with placeholder values.
 5. **No silent data changes.** If rows, tickers or months are dropped, print or display it.
 6. **No trading.** The app never connects to a broker and never places orders. It only calculates suggested weights and order lists for the user.
@@ -65,7 +65,7 @@ haa-balanced-app/
 │   ├── config.toml
 │   └── secrets.toml.example
 ├── .claude/launch.json         # dev server for the Desktop browser preview
-└── HAA_simple.ipynb            # reference copy of the notebook
+└── GroupDD_HAA-Balanced_Notebook.ipynb            # reference copy of the notebook
 ```
 
 ## 4. Stack

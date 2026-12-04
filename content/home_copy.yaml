@@ -76,7 +76,7 @@ drawdowns:
   big_6040: "60/40 SPY/AGG"
   big_haa: "HAA (net)"
   daily: "Daily data {value}"
-  note: "Largest fall from a previous peak, from month-end data as in Table 1 of the prospectus. Daily data show deeper troughs because they include falls within a month."
+  note: "Largest fall from a previous peak, from month-end data as in Table 3 of the prospectus. Daily data show deeper troughs because they include falls within a month."
 
 allocation:
   number: "02"

@@ -1,6 +1,6 @@
 """Universe, baseline parameters and fixed settings of HAA-Balanced.
 
-These values must match section 2 of the notebook (HAA_simple.ipynb).
+These values must match section 2 of the notebook (GroupDD_HAA-Balanced_Notebook.ipynb).
 """
 
 from pathlib import Path

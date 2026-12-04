@@ -6,7 +6,7 @@ from haa import config, ui
 
 ui.page_header("06 — Method", "Method",
                "How the strategy and the backtest work. The numbers in this app come from the same "
-               "rules as the notebook HAA_simple.ipynb that accompanies the prospectus.")
+               "rules as the notebook GroupDD_HAA-Balanced_Notebook.ipynb that accompanies the prospectus.")
 
 st.html('<span class="reading-page"></span>')   # style.css sets this page in one reading column
 

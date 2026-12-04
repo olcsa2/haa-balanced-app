@@ -4,7 +4,7 @@
 
 An interactive companion to our investor prospectus on **Hybrid Asset Allocation – Balanced**
 (Keller and Keuning 2023, SSRN 4346906), built for the 2270 Financial Modeling group assignment at
-Nova SBE. The app reproduces the prospectus backtest from the notebook `HAA_simple.ipynb` and lets
+Nova SBE. The app reproduces the prospectus backtest from the notebook `GroupDD_HAA-Balanced_Notebook.ipynb` and lets
 you change the main assumptions (number of ETFs held, momentum lookbacks, transaction costs, canary
 rule, rebalance frequency, execution day, turnover model, sample period). It shows how performance
 and the comparison with a 60/40 SPY/AGG portfolio and SPY change. It also shows the current signal,

@@ -2,7 +2,7 @@
 
 Used only by the tests, to check that haa.core gives the same numbers as the
 notebook code on the same prices. Do not "improve" this file: it should stay
-a copy of HAA_simple.ipynb.
+a copy of GroupDD_HAA-Balanced_Notebook.ipynb.
 """
 
 import pandas as pd
