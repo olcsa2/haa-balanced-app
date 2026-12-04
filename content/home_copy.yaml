@@ -65,17 +65,6 @@ hero:
   skip: "Skip"
   next: "Details below"
 
-tribute:
-  overline: "In memoriam"
-  name: "Warren Buffett"
-  role: "30 August 1930 – 1 December 2026"
-  body: "Warren Buffett died on 1 December 2026, aged 96. In 1965 he took control of Berkshire Hathaway, a struggling textile maker, and over six decades built it into one of the largest companies in the world."
-  note: "Buffett argued against timing the market, which this strategy does by rule. We dedicate the project to him for his shareholder letters, which taught generations of investors to read the numbers themselves."
-  quote: "Be fearful when others are greedy, and greedy when others are fearful."
-  quote_source: "Paraphrasing his 1986 letter to Berkshire Hathaway shareholders"
-  sources: "Sources: Berkshire Hathaway announcement, via ABC News and TIME, December 2026."
-  button: "Continue"
-
 drawdowns:
   number: "01"
   title: "Drawdowns in three crises"

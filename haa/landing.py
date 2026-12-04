@@ -365,23 +365,6 @@ def _svg(content, css="layer"):
     return f'<svg class="{css}" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">{content}</svg>'
 
 
-def tribute_html(t):
-    """The Warren Buffett tribute shown once per browser session before the hero playback.
-    Hidden by default; the script opens it, and the playback waits until it is closed."""
-    return f"""<div class="tribute" id="tribute" role="dialog" aria-modal="true" aria-labelledby="tribute-name" hidden>
-  <div class="t-card">
-    <p class="t-over">{esc(t['overline'])}</p>
-    <h2 class="t-name" id="tribute-name">{esc(t['name'])}</h2>
-    <p class="t-role">{esc(t['role'])}</p>
-    <p class="t-body">{esc(t['body'])}</p>
-    <blockquote class="t-quote"><p>“{esc(t['quote'])}”</p><cite>{esc(t['quote_source'])}</cite></blockquote>
-    <p class="t-note">{esc(t['note'])}</p>
-    <div class="t-foot"><span class="t-src">{esc(t['sources'])}</span>
-      <button class="t-go" id="tribute-go" type="button">{esc(t['button'])} <span aria-hidden="true">→</span></button></div>
-  </div>
-</div>"""
-
-
 def hero_frame(d, c):
     """The hero: static title and line, then the history playback of the growth-of-1 chart."""
     h, k, n = c["hero"], d["kpis"], d["n_months"]
@@ -440,8 +423,7 @@ def hero_frame(d, c):
   </section>
   <footer class="foot"><button class="replay" id="replay" type="button">{esc(h['replay'])}</button>
     <span class="next">{esc(h['next'])} ↓</span></footer>
-</main>
-{tribute_html(c["tribute"])}"""
+</main>"""
     run = d["running"]
     crisis_months = sorted({i for c in d["crises"] for i in range(c["a"], c["b"] + 1)})
     data = {"haa": w[config.HAA_NET], "labels": d["labels"], "n": n, "lo": lo, "hi": hi,

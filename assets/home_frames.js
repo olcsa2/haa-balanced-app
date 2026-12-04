@@ -125,39 +125,13 @@ function hero() {
 
   $("skip").addEventListener("click", finish);
   $("replay").addEventListener("click", () => play(FULL_MS));
-  const tributeClosed = tribute();                 // the playback starts only after the tribute is closed
   if (!motion) { root.classList.add("done"); $("replay").hidden = true; return; }
   let seen = false;
   try { seen = sessionStorage.getItem("haa-playback") === "1"; sessionStorage.setItem("haa-playback", "1"); } catch (e) {}
   // the start state is shown at once; the movement waits for the fonts plus a short beat
   const fonts = (document.fonts && document.fonts.ready) || Promise.resolve();
-  play(seen ? REPEAT_MS : FULL_MS, Promise.all([fonts, tributeClosed]).then(() => new Promise(r => setTimeout(r, 450))));
+  play(seen ? REPEAT_MS : FULL_MS, fonts.then(() => new Promise(r => setTimeout(r, 450))));
   window.addEventListener("resize", () => { if (!root.classList.contains("playing")) finish(); });
-}
-
-// ---------- tribute: shown once per browser session, before the hero playback ----------
-function tribute() {
-  const box = $("tribute"), go = $("tribute-go");
-  if (!box) return Promise.resolve();
-  let seen = false;
-  try { seen = sessionStorage.getItem("haa-tribute") === "1"; } catch (e) {}
-  if (seen) return Promise.resolve();
-  return new Promise(resolve => {
-    box.hidden = false;
-    requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add("open")));
-    setTimeout(() => go.focus({ preventScroll: true }), 60);
-    let closed = false;
-    const close = () => {
-      if (closed) return;
-      closed = true;
-      try { sessionStorage.setItem("haa-tribute", "1"); } catch (e) {}
-      box.classList.add("closing");
-      setTimeout(() => { box.hidden = true; box.classList.remove("open", "closing"); resolve(); }, motion ? 380 : 0);
-    };
-    go.addEventListener("click", close);
-    box.addEventListener("keydown", e => { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); close(); } });
-    box.addEventListener("click", e => { if (e.target === box) close(); });   // a click on the backdrop also continues
-  });
 }
 
 // ---------- allocation: point at the chart to read a month ----------

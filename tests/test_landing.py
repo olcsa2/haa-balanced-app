@@ -166,9 +166,8 @@ def test_backtest_allocation_chart_matches_the_home_page(built):
     assert [g["w"] for g in alloc["groups"]] == [g["w"] for g in data["groups"]]
 
 
-def test_tribute_and_lines_only_drawdowns(built):
+def test_lines_only_drawdowns_and_hero_label(built):
     _, _, _, parts = built
-    assert 'id="tribute"' in parts["hero"] and "hidden>" in parts["hero"].split('id="tribute"')[1][:120]
     assert 'class="fill' not in parts["drawdowns"]           # lines only, like the Backtest page
     assert 'id="scrub"' not in parts["allocation"]           # no slider; hover, tap or arrow keys
     assert ">HAA ×" in parts["hero"]                          # the end label names the strategy
